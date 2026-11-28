@@ -152,6 +152,7 @@ body.fit .paper h3 span { display: none; }
   <button class="view on" id="vRing">Rings</button>
   <button class="view" id="mBar" title="One bar per revolution, advancing bar by bar">Bar</button>
   <button class="view" id="mSpiral" title="The loop wound on a torus: each bar one turn around the tube, the whole loop once around the ring">Spiral</button>
+  <button class="view" id="mLock" title="Spiral seen straight down the center axis, turning so NOW stays at 12 o'clock and the coming strokes spiral up into it">Lock</button>
   <button class="view on" id="vGuide">Guide</button>
   <button class="view on" id="vStaff">Notation</button>
   <button class="view on" id="vGrid">Pulseblock</button>
@@ -265,7 +266,7 @@ var tempo = 116;
 var voiceMode = localStorage.getItem('rf.mode') || 'authentic';   // 'authentic' (default) or 'kit'
 var S = null, FIELD = [];
 var views = { ring: true, staff: true, grid: true, guide: true };
-var ringMode = { bar: false, spiral: false };
+var ringMode = { bar: false, spiral: false, lock: false };
 try { var sm = JSON.parse(localStorage.getItem('rf.ringmode') || 'null'); if (sm) ringMode = sm; } catch (e) {}
 try { var sv = JSON.parse(localStorage.getItem('rf.views') || 'null'); if (sv) { views = sv; if (views.guide === undefined) views.guide = true; } } catch (e) {}
 var region = null;   // [fromBar, toBar] in the step's own numbering            // the step itself; L is the version being shown (authentic ensemble or kit)
@@ -542,22 +543,29 @@ function cellColor(v, c, lit) {
    voice widest. Drag to orbit, scroll or pinch to zoom, double-click to reset. */
 var cam = { yaw: 0, pitch: 0.85, zoom: 1 };
 function camReset() { cam.yaw = 0; cam.pitch = 0.85; cam.zoom = 1; }
+/* LOCK: the camera sits on the torus's center axis looking straight down it, and the torus turns
+   under it so the playhead is always at 12 o'clock. Time runs clockwise, so the coming strokes
+   arrive from the right and rise into 12. Vertical drag tilts off the axis; scroll zooms. */
+var lockCam = { pitch: Math.PI / 2, zoom: 1 };
+function lockReset() { lockCam.pitch = Math.PI / 2; lockCam.zoom = 1; }
+var view = cam;
 function torusPoint(f, r, Rm) {
   var th = Math.PI / 2 - 2 * Math.PI * f, ph = 2 * Math.PI * ((f * L.bars) % 1);
   var rho = Rm + r * Math.cos(ph);
   return [rho * Math.cos(th), rho * Math.sin(th), r * Math.sin(ph)];
 }
 function project(P, W, H) {
-  var cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), x = P[0] * cy - P[1] * sy, y = P[0] * sy + P[1] * cy, z = P[2];
-  var cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), y2 = y * cp - z * sp, z2 = y * sp + z * cp;
-  var dist = 3.2 / cam.zoom, s = (W * 0.3) * 3.2 / Math.max(0.3, dist + y2);
+  var cy = Math.cos(view.yaw), sy = Math.sin(view.yaw), x = P[0] * cy - P[1] * sy, y = P[0] * sy + P[1] * cy, z = P[2];
+  var cp = Math.cos(view.pitch), sp = Math.sin(view.pitch), y2 = y * cp - z * sp, z2 = y * sp + z * cp;
+  var dist = 3.2 / view.zoom, s = (W * 0.3) * 3.2 / Math.max(0.3, dist + y2);
   return { x: W / 2 + x * s, y: H / 2 - z2 * s, depth: y2, s: s };
 }
 function drawTorus(pos) {
   var W = ring.width, H = ring.height, ctx = rctx, d = window.devicePixelRatio || 1;
   ctx.clearRect(0, 0, W, H);
   if (!L) return;
-  document.getElementById('ringhint').textContent = 'drag to orbit · scroll to zoom · double-click to reset';
+  view = ringMode.lock ? { yaw: 2 * Math.PI * Math.max(0, pos), pitch: lockCam.pitch, zoom: lockCam.zoom } : cam;
+  document.getElementById('ringhint').textContent = ringMode.lock ? 'locked: NOW at 12 · drag up/down to tilt · scroll to zoom · double-click to reset' : 'drag to orbit · scroll to zoom · double-click to reset';
   var Rm = 1, rMax = 0.36, rMin = used.length > 1 ? 0.14 : 0.36, n = used.length;
   var rad = used.map(function (v, i) { return n > 1 ? rMax - (rMax - rMin) * i / (n - 1) : rMax; });
   var cb = currentBar(pos), dur = loopSeconds(), glow = 0.22 / dur;
@@ -640,7 +648,9 @@ function drawTorus(pos) {
     if (ids.length === 2) {   // pinch
       var o = ids[0] == e.pointerId ? pts[ids[1]] : pts[ids[0]], p0 = pts[e.pointerId];
       var d0 = Math.hypot(p0[0] - o[0], p0[1] - o[1]), d1 = Math.hypot(e.clientX - o[0], e.clientY - o[1]);
-      if (d0 > 0) cam.zoom = Math.max(0.4, Math.min(4, cam.zoom * d1 / d0));
+      if (d0 > 0) { var zc = ringMode.lock ? lockCam : cam; zc.zoom = Math.max(0.4, Math.min(4, zc.zoom * d1 / d0)); }
+    } else if (ringMode.lock) {
+      lockCam.pitch = Math.max(0.3, Math.min(Math.PI / 2, lockCam.pitch - (e.clientY - pts[e.pointerId][1]) * 0.008));
     } else {
       cam.yaw -= (e.clientX - pts[e.pointerId][0]) * 0.008;
       cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + (e.clientY - pts[e.pointerId][1]) * 0.008));
@@ -649,8 +659,8 @@ function drawTorus(pos) {
   });
   function up(e) { delete pts[e.pointerId]; }
   ring.addEventListener('pointerup', up); ring.addEventListener('pointercancel', up);
-  ring.addEventListener('wheel', function (e) { if (!ringMode.spiral) return; e.preventDefault(); cam.zoom = Math.max(0.4, Math.min(4, cam.zoom * Math.exp(-e.deltaY * 0.0015))); redraw(); }, { passive: false });
-  ring.addEventListener('dblclick', function () { if (!ringMode.spiral) return; camReset(); redraw(); });
+  ring.addEventListener('wheel', function (e) { if (!ringMode.spiral) return; e.preventDefault(); var zc = ringMode.lock ? lockCam : cam; zc.zoom = Math.max(0.4, Math.min(4, zc.zoom * Math.exp(-e.deltaY * 0.0015))); redraw(); }, { passive: false });
+  ring.addEventListener('dblclick', function () { if (!ringMode.spiral) return; if (ringMode.lock) lockReset(); else camReset(); redraw(); });
 })();
 
 /* ── SHARED LAYOUT: the pulseblock and the staff use the same bar geometry ───────
@@ -986,6 +996,7 @@ function applyViews() {
   document.getElementById('vGuide').classList.toggle('on', views.guide);
   document.getElementById('mBar').classList.toggle('on', ringMode.bar);
   document.getElementById('mSpiral').classList.toggle('on', ringMode.spiral);
+  document.getElementById('mLock').classList.toggle('on', ringMode.spiral && !!ringMode.lock);
   document.getElementById('staffPaper').classList.toggle('hidden', !views.staff);
   document.getElementById('gridPaper').classList.toggle('hidden', !views.grid);
   document.getElementById('vRing').classList.toggle('on', views.ring);
@@ -1000,8 +1011,11 @@ document.getElementById('vRing').onclick = function () { toggleView('ring'); };
 document.getElementById('vStaff').onclick = function () { toggleView('staff'); };
 document.getElementById('vGrid').onclick = function () { toggleView('grid'); };
 document.getElementById('vGuide').onclick = function () { toggleView('guide'); };
-function toggleRingMode(k) { ringMode[k] = !ringMode[k]; localStorage.setItem('rf.ringmode', JSON.stringify(ringMode)); applyViews(); drawRing(position()); }
+function toggleRingMode(k) {
+  if (k === 'lock') { if (!ringMode.spiral) { ringMode.spiral = true; ringMode.lock = true; } else ringMode.lock = !ringMode.lock; }
+  else ringMode[k] = !ringMode[k]; localStorage.setItem('rf.ringmode', JSON.stringify(ringMode)); applyViews(); drawRing(position()); }
 document.getElementById('mBar').onclick = function () { toggleRingMode('bar'); };
+document.getElementById('mLock').onclick = function () { toggleRingMode('lock'); };
 document.getElementById('mSpiral').onclick = function () { toggleRingMode('spiral'); };
 function setRegion(a, b) {
   a = Math.max(1, Math.min(S.bars, a | 0)); b = Math.max(1, Math.min(S.bars, b | 0));
