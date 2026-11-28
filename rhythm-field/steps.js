@@ -47,12 +47,43 @@
     return h;
   }
 
+  /* Step 2 — Cajun Two Steps (Louisiana). 4/4, four bars, eighth-note pulse.
+     Snare on every eighth with accents on beats 2 and 4 (pulses 3 and 7); kick on beats 1 and 3.
+     Bar 4 ends eighth, sixteenth, sixteenth on the snare (pulses 7, 8, 8½).
+     Authentic voice: the 'tit fer (triangle), rung open on each beat and muted on each "and". */
+  function cajun() {
+    var h = [];
+    for (var b = 1; b <= 4; b++) {
+      for (var p = 1; p <= 8; p++) {
+        h.push(['snare', b, p, (p === 3 || p === 7) ? 3 : 2]);
+        if (p === 1 || p === 5) h.push(['kick', b, p, 2]);
+      }
+    }
+    h.push(['snare', 4, 8.5, 2]);
+    return h;
+  }
+  function cajunTri() {
+    var h = [];
+    for (var b = 1; b <= 4; b++)
+      for (var p = 1; p <= 8; p++)
+        h.push([p % 2 ? 'tri' : 'trimute', b, p, (p === 3 || p === 7) ? 3 : 2]);
+    h.push(['trimute', 4, 8.5, 2]);
+    return h;
+  }
+
   RF.STEPS = [
     { n: 1, stage: 1, id: 'polka', title: 'Polka', origin: 'Italy', catalog: 'World',
       meter: [2, 4], pulse: 8, group: [2, 2], bars: 8, tempo: 116,
       kitNote: 'drum kit — the polka\'s dance-band setting is the kit itself, so there is no separate ensemble.',
       step: 'Kick and snare alternate on the eighths: the simplest two-level binary cycle.',
       listen: 'Two levels only: the beat (kick) and its even half (snare between). The hi-hat fills every pulse, so nothing is left to the ear but the alternation. The open hi-hat on bars 1 and 5 marks the 4-bar phrase.',
-      hits: polka() }
+      hits: polka() },
+    { n: 2, stage: 1, id: 'cajun', title: 'Cajun Two Steps', origin: 'Louisiana, U.S.A.', catalog: 'World',
+      meter: [4, 4], pulse: 8, group: [2, 2, 2, 2], bars: 4, tempo: 152,
+      step: 'Same even eighths as the polka; the accent moves to beats 2 and 4 (pulses 3 and 7) without moving any onset.',
+      listen: 'The snare fills every pulse, so the only new information is where the weight falls: on the backbeat, against the kick on 1 and 3. Bar 4 turns around with a sixteenth pickup into bar 1.',
+      authentic: { name: "'tit fer (Cajun triangle)", note: 'rung open on each beat and muted on each "and" (the two-step\'s open-close pattern), keeping DrumGenius\'s backbeat accents and turnaround.',
+        hits: cajunTri() },
+      hits: cajun() }
   ];
 })();

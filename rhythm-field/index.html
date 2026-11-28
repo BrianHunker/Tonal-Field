@@ -38,7 +38,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
 .attribution { font-family: var(--font-mono); font-size: 10px; color: #888; padding-left: 12px; border-left: 1px solid #333; margin-left: auto; }
 
 .toolbar { width: 100%; padding: 8px 22px; border-bottom: 1px solid var(--line); background: #1e1e1e;
-  display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 button { font: inherit; color: var(--ink); background: #333; border: 1px solid #484848; border-radius: 4px; padding: 5px 12px; cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--gold); }
 button:disabled { opacity: .35; cursor: default; }
@@ -46,9 +46,9 @@ button.on { background: #4a3d16; border-color: var(--gold); color: #f3e3a6; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 label { color: var(--dim); font-size: 11px; display: inline-flex; align-items: center; gap: 6px; }
 label output { font-family: var(--font-mono); color: var(--ink); min-width: 3.2em; }
-input[type=range] { width: 110px; accent-color: var(--gold); }
+input[type=range] { width: 90px; accent-color: var(--gold); }
 .sep { width: 1px; height: 22px; background: #3a3a3a; }
-.stepnum { font-family: var(--font-mono); font-size: 12px; color: var(--ink); min-width: 9em; text-align: center; }
+.stepnum { font-family: var(--font-mono); font-size: 12px; color: var(--ink); min-width: 8em; text-align: center; }
 #play { min-width: 74px; }
 
 main { display: grid; grid-template-columns: minmax(300px, 560px) minmax(360px, 1fr); gap: 18px; padding: 18px 22px; align-items: start; }
@@ -84,6 +84,13 @@ table.read td.x { font-family: var(--font-mono); color: var(--dim); font-size: 1
 #grid .vlabel:hover { fill: #8a6d10; }
 .note { font-size: 11px; color: #777; margin-top: 6px; }
 .next-hint { font-size: 12px; color: var(--dim); margin-top: 10px; }
+input[type=number] { font: inherit; font-family: var(--font-mono); font-size: 12px; width: 52px; background: #151515; color: var(--ink);
+  border: 1px solid #444; border-radius: 4px; padding: 4px 6px; }
+button.view { padding: 5px 9px; }
+main.noring { grid-template-columns: 1fr; }
+main.noring .ringcol { display: none; }
+main.ringonly { grid-template-columns: minmax(320px, 820px) minmax(300px, 1fr); }
+.hidden { display: none !important; }
 </style>
 </head>
 <body>
@@ -107,18 +114,26 @@ table.read td.x { font-family: var(--font-mono); color: var(--dim); font-size: 1
   <button id="modeAuth" title="The instruments the style is played on, where they differ from the kit">Authentic</button>
   <button id="modeKit" title="DrumGenius's drum-kit adaptation">Kit</button>
   <label>volume <input type="range" id="vol" min="0" max="1.5" step="0.01" value="0.9"></label>
+  <div class="sep"></div>
+  <label>bars <input type="number" id="barFrom" min="1" value="1"> to <input type="number" id="barTo" min="1" value="1"></label>
+  <button id="barAll" title="Show the whole loop">all</button>
+  <div class="sep"></div>
+  <label>show</label>
+  <button class="view on" id="vRing">Rings</button>
+  <button class="view on" id="vStaff">Notation</button>
+  <button class="view on" id="vGrid">Pulseblock</button>
 </div>
 
-<main>
+<main id="main">
   <div class="ringcol">
     <div class="ringbox" id="ringbox"><canvas id="ring"></canvas></div>
     <div class="ringkey" id="ringkey"></div>
   </div>
   <div>
     <div class="card" id="card"></div>
-    <div class="paper"><h3>Standard notation</h3><div id="staff"><div id="staffhead"></div></div>
+    <div class="paper" id="staffPaper"><h3>Standard notation</h3><div id="staff"><div id="staffhead"></div></div>
       <div class="note">Rendered from the same pulse data as the grid and the rings.</div></div>
-    <div class="paper"><h3>Pulseblock</h3><div id="grid"></div>
+    <div class="paper" id="gridPaper"><h3>Pulseblock</h3><div id="grid"></div>
       <div class="note">Click a voice name to mute or unmute it. Pulses count from 1 in each bar.</div></div>
   </div>
 </main>
@@ -140,13 +155,15 @@ var VOICES = [
   { id: 'ltom',    label: 'Low Tom',     group: 'pitched', smp: 'ltom',    gain: 1.0, key: 'd/5' },
   { id: 'ftom',    label: 'Floor Tom',   group: 'pitched', smp: 'ltom',    gain: 1.1, key: 'a/4', rate: 0.78 },
   { id: 'crash',   label: 'Crash',       group: 'atonal',  smp: 'crash',   gain: 1.3, key: 'a/5/x2' },
-  { id: 'hhopen',  label: 'Open H.H.',   group: 'atonal',  smp: 'hhopen',  gain: 2.6, key: 'f/5/x3', open: true },
-  { id: 'hh',      label: 'Closed H.H.', group: 'atonal',  smp: 'hh',      gain: 3.4, key: 'f/5/x2', choke: true },
+  { id: 'hhopen',  label: 'Open H.H.',   group: 'atonal',  smp: 'hhopen',  gain: 2.6, key: 'f/5/x3', open: 'hh' },
+  { id: 'hh',      label: 'Closed H.H.', group: 'atonal',  smp: 'hh',      gain: 3.4, key: 'f/5/x2', choke: 'hh' },
   { id: 'snare',   label: 'Snare',       group: 'atonal',  smp: 'snare',   gain: 1.0, key: 'c/5' },
   { id: 'xstick',  label: 'Cross-Stick', group: 'atonal',  smp: 'xstick',  gain: 1.4, key: 'c/5/x2' },
   { id: 'rimshot', label: 'Rim Shot',    group: 'atonal',  smp: 'rimshot', gain: 0.9, key: 'c/5/x3' },
   { id: 'kick',    label: 'Kick',        group: 'atonal',  smp: 'kick',    gain: 1.4, key: 'f/4' },
-  { id: 'hhfoot',  label: 'Close w/foot H.H.', group: 'atonal', smp: 'hhfoot', gain: 2.2, key: 'd/4/x2', choke: true }
+  { id: 'hhfoot',  label: 'Close w/foot H.H.', group: 'atonal', smp: 'hhfoot', gain: 2.2, key: 'd/4/x2', choke: 'hh' },
+  { id: 'tri',     label: 'Triangle (open)',  group: 'atonal', smp: 'tri',     gain: 4.0, key: 'a/5/x3', open: 'tri' },
+  { id: 'trimute', label: 'Triangle (muted)', group: 'atonal', smp: 'trimute', gain: 8.0, key: 'a/5/x2', choke: 'tri' }
 ];
 var VBY = {}; VOICES.forEach(function (v, i) { v.order = i; VBY[v.id] = v; });
 
@@ -214,7 +231,10 @@ var muted = {};
 var N = 0, PPB = 0;      // pulses in the loop, pulses per bar
 var tempo = 116;
 var voiceMode = localStorage.getItem('rf.mode') || 'authentic';   // 'authentic' (default) or 'kit'
-var S = null, FIELD = [];            // the step itself; L is the version being shown (authentic ensemble or kit)
+var S = null, FIELD = [];
+var views = { ring: true, staff: true, grid: true };
+try { var sv = JSON.parse(localStorage.getItem('rf.views') || 'null'); if (sv) views = sv; } catch (e) {}
+var region = null;   // [fromBar, toBar] in the step's own numbering            // the step itself; L is the version being shown (authentic ensemble or kit)
 
 /* positions: a hit's place in the loop as a fraction 0..1 */
 function frac(bar, p) { return ((bar - 1) * PPB + (p - 1)) / N; }
@@ -244,12 +264,12 @@ function strike(id, vel, when) {
   if (!set || !set.length || typeof set.then === 'function') return;
   var buf = set[Math.max(0, Math.min(set.length, vel) - 1)] || set[1] || set[0];
   if (!buf) return;
-  if (v.choke) { openHH.forEach(function (o) { try { o.g.gain.setTargetAtTime(0, when, 0.015); } catch (e) {} }); openHH = []; }
+  if (v.choke) { openHH = openHH.filter(function (o) { if (o.grp !== v.choke) return true; try { o.g.gain.setTargetAtTime(0, when, 0.015); } catch (e) {} return false; }); }
   var src = AC.createBufferSource(); src.buffer = buf;
   if (v.rate) src.playbackRate.value = v.rate;
   var g = AC.createGain(); g.gain.value = v.gain * (vel === 3 ? 1.15 : 1);
   src.connect(g); g.connect(master); src.start(when);
-  if (v.open) openHH.push({ g: g });
+  if (v.open) openHH.push({ g: g, grp: v.open });
 }
 
 /* ── TRANSPORT ──────────────────────────────────────────────────────────────── */
@@ -320,6 +340,7 @@ function draw(pos) {
   drawRing(pos); moveGridHead(pos); moveStaffHead(pos);
 }
 function drawRing(pos) {
+  if (!views.ring) return;
   var W = ring.width, H = ring.height, ctx = rctx;
   ctx.clearRect(0, 0, W, H);
   if (!L) return;
@@ -372,7 +393,7 @@ function drawRing(pos) {
     });
     var am = A((b * PPB) / N) + 0.02, rl = R + 22 * d;
     ctx.fillStyle = '#8a8a86'; ctx.font = (11 * d) + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(String(b + 1), cx + Math.cos(am) * rl, cy + Math.sin(am) * rl);
+    ctx.fillText(String(barLabel(b + 1)), cx + Math.cos(am) * rl, cy + Math.sin(am) * rl);
   }
   // hand
   if (pos >= 0) {
@@ -388,9 +409,23 @@ function drawRing(pos) {
   ctx.font = (11 * d) + 'px IBM Plex Mono, monospace'; ctx.fillStyle = '#8a8a86';
   if (pos >= 0) {
     var gp = Math.floor(pos * N + 1e-9);
-    ctx.fillText('bar ' + (Math.floor(gp / PPB) + 1) + ' · ' + ((gp % PPB) + 1), cx, cy + 10 * d);
-  } else ctx.fillText(L.bars + ' bars', cx, cy + 10 * d);
+    ctx.fillText('bar ' + barLabel(Math.floor(gp / PPB) + 1) + ' · ' + ((gp % PPB) + 1), cx, cy + 10 * d);
+  } else ctx.fillText(L.bars === S.bars ? L.bars + ' bars' : 'bars ' + barLabel(1) + '–' + barLabel(L.bars), cx, cy + 10 * d);
 }
+
+/* ── SHARED LAYOUT: the pulseblock and the staff use the same bar geometry ───────
+   Both papers have the same width. A left gutter holds the voice names (and the clef);
+   bars then share the rest equally, so every pulse cell sits exactly under its note.   */
+var GUTTER = 132, RIGHT = 34;
+function layout(W) {
+  var usable = W - GUTTER - RIGHT;
+  var per = Math.max(1, Math.min(L.bars, Math.floor(usable / (PPB * 22))));
+  while (per > 1 && L.bars % per) per--;
+  var barW = usable / per;
+  return { per: per, barW: barW, cw: barW / PPB, lines: Math.ceil(L.bars / per) };
+}
+function barX(bi, lay) { return GUTTER + bi * lay.barW; }
+function barLabel(bar) { return bar + (L.barOffset || 0); }
 
 /* ── PULSEBLOCK ─────────────────────────────────────────────────────────────── */
 var gridEl = document.getElementById('grid'), gridHeads = [], gridGeom = null;
@@ -417,44 +452,38 @@ function gcdFrac(x) {   // smallest unit 1/d (d ≤ 48) that x is a multiple of
 }
 function drawGrid() {
   gridEl.innerHTML = ''; gridHeads = [];
-  var W = gridEl.clientWidth || 600;
-  var labelW = 132, rightW = 34, ch = 24;
-  var avail = W - labelW - rightW;
-  var barsPerLine = Math.max(1, Math.min(L.bars, Math.floor(avail / (PPB * 22))));
-  while (barsPerLine > 1 && L.bars % barsPerLine) barsPerLine--;
-  var cw = Math.min(40, avail / (barsPerLine * PPB));
-  var lines = Math.ceil(L.bars / barsPerLine);
+  if (!views.grid) return;
+  var W = gridEl.clientWidth || 600, lay = layout(W), ch = 24, cw = lay.cw;
   var hasSplit = used.some(function (v) { return v.group === 'pitched'; }) && used.some(function (v) { return v.group === 'atonal'; });
   var rowsH = used.length * ch + (hasSplit ? 14 : 0);
   var lineH = rowsH + 46;
-  var svg = el('svg', { width: W, height: lines * lineH + 6, viewBox: '0 0 ' + W + ' ' + (lines * lineH + 6) }, gridEl);
+  var svg = el('svg', { width: W, height: lay.lines * lineH + 6, viewBox: '0 0 ' + W + ' ' + (lay.lines * lineH + 6) }, gridEl);
   var rowY = [], y0 = 0;
   used.forEach(function (v, i) { if (hasSplit && i > 0 && used[i - 1].group !== v.group) y0 += 14; rowY.push(y0); y0 += ch; });
   var beatStarts = {}, acc = 0; L.group.forEach(function (g) { beatStarts[acc] = 1; acc += g; });
-  gridGeom = { barsPerLine: barsPerLine, cw: cw, labelW: labelW, lineH: lineH, top: 22, rowsH: rowsH };
-  for (var ln = 0; ln < lines; ln++) {
+  gridGeom = { lay: lay };
+  for (var ln = 0; ln < lay.lines; ln++) {
     var top = ln * lineH + 22, g = el('g', {}, svg);
-    // labels
     used.forEach(function (v, i) {
-      var t = el('text', { x: labelW - 12, y: top + rowY[i] + ch * 0.68, 'text-anchor': 'end', 'font-size': 13,
+      var t = el('text', { x: GUTTER - 12, y: top + rowY[i] + ch * 0.68, 'text-anchor': 'end', 'font-size': 13,
         'font-family': 'IBM Plex Sans, sans-serif', fill: muted[v.id] ? '#bbb' : '#111', class: 'vlabel' }, g);
       t.textContent = v.label;
       t.addEventListener('click', function () { muted[v.id] = !muted[v.id]; drawGrid(); drawRing(position()); });
     });
+    var lineBars = Math.min(lay.per, L.bars - ln * lay.per);
     if (hasSplit) {
       var firstAt = 0; while (used[firstAt].group === used[0].group) firstAt++;
       [['pitched', 0, firstAt], ['atonal', firstAt, used.length]].forEach(function (gr) {
-        var yA = top + rowY[gr[1]], yB = top + rowY[gr[2] - 1] + ch, xm = labelW + barsPerLine * PPB * cw + 18;
+        var yA = top + rowY[gr[1]], yB = top + rowY[gr[2] - 1] + ch, xm = barX(lineBars, lay) + 18;
         var t = el('text', { x: xm, y: (yA + yB) / 2, 'font-size': 11, fill: '#999', 'text-anchor': 'middle',
           transform: 'rotate(90 ' + xm + ' ' + ((yA + yB) / 2) + ')', 'font-family': 'IBM Plex Sans, sans-serif' }, g);
         t.textContent = gr[0];
       });
     }
-    for (var bi = 0; bi < barsPerLine; bi++) {
-      var bar = ln * barsPerLine + bi + 1; if (bar > L.bars) break;
+    for (var bi = 0; bi < lineBars; bi++) {
+      var bar = ln * lay.per + bi + 1;
       for (var p = 1; p <= PPB; p++) {
-        var x = labelW + (bi * PPB + p - 1) * cw, k = subdivOf(bar, p);
-        // pulse number
+        var x = barX(bi, lay) + (p - 1) * cw, k = subdivOf(bar, p);
         var pn = el('text', { x: x + cw / 2, y: top - 6, 'text-anchor': 'middle', 'font-size': 9, fill: beatStarts[p - 1] ? '#555' : '#aaa',
           'font-family': 'IBM Plex Mono, monospace' }, g); pn.textContent = p;
         used.forEach(function (v, i) {
@@ -470,25 +499,24 @@ function drawGrid() {
         if (beatStarts[p - 1] && p !== 1)
           el('line', { x1: x, y1: top, x2: x, y2: top + rowsH, stroke: '#8d8d8d', 'stroke-width': 1.5 }, g);
       }
-      // bar line and bar number
-      var bx = labelW + bi * PPB * cw;
+      var bx = barX(bi, lay);
       el('line', { x1: bx, y1: top - 16, x2: bx, y2: top + rowsH + 12, stroke: '#111', 'stroke-width': 2.2 }, g);
       var bn = el('text', { x: bx + 3, y: top + rowsH + 24, 'font-size': 10, fill: '#777', 'font-family': 'IBM Plex Mono, monospace' }, g);
-      bn.textContent = 'bar ' + bar;
+      bn.textContent = 'bar ' + barLabel(bar);
     }
-    var ex = labelW + Math.min(barsPerLine, L.bars - ln * barsPerLine) * PPB * cw;
+    var ex = barX(lineBars, lay);
     el('line', { x1: ex, y1: top - 16, x2: ex, y2: top + rowsH + 12, stroke: '#111', 'stroke-width': 2.2 }, g);
     gridHeads.push(el('rect', { x: 0, y: top, width: cw, height: rowsH, fill: 'rgba(216,190,60,0.28)', stroke: 'rgba(170,140,20,0.9)', 'stroke-width': 1.2, visibility: 'hidden' }, g));
   }
 }
 function moveGridHead(pos) {
-  if (!gridGeom) return;
+  if (!gridGeom || !views.grid) return;
   gridHeads.forEach(function (r) { r.setAttribute('visibility', 'hidden'); });
   if (pos < 0) return;
-  var gp = Math.floor(pos * N + 1e-9), bar = Math.floor(gp / PPB), p = gp % PPB;
-  var ln = Math.floor(bar / gridGeom.barsPerLine), bi = bar % gridGeom.barsPerLine, r = gridHeads[ln];
+  var lay = gridGeom.lay, gp = Math.floor(pos * N + 1e-9), bar = Math.floor(gp / PPB), p = gp % PPB;
+  var ln = Math.floor(bar / lay.per), bi = bar % lay.per, r = gridHeads[ln];
   if (!r) return;
-  r.setAttribute('x', gridGeom.labelW + (bi * PPB + p) * gridGeom.cw); r.setAttribute('visibility', 'visible');
+  r.setAttribute('x', barX(bi, lay) + p * lay.cw); r.setAttribute('visibility', 'visible');
 }
 
 /* ── STANDARD NOTATION (VexFlow) ────────────────────────────────────────────── */
@@ -496,9 +524,9 @@ var staffEl = document.getElementById('staff'), staffHead = document.getElementB
 var DUR = [[4, 'w'], [3, 'hd'], [2, 'h'], [1.5, 'qd'], [1, 'q'], [0.75, '8d'], [0.5, '8'], [0.375, '16d'], [0.25, '16'], [0.1875, '32d'], [0.125, '32'], [0.0625, '64']];
 function fit(q) { for (var i = 0; i < DUR.length; i++) if (DUR[i][0] <= q + 1e-9) return DUR[i]; return null; }
 function lineOf(key) { var s = key.split('/'); return 'cdefgab'.indexOf(s[0]) + 7 * (+s[1]); }
+/* one bar → tickables, each with its start in pulses (0-based within the bar) */
 function barTickables(VF, bar) {
-  var TPP = 48, ticksPerQ = TPP * L.pulse / 4, notes = [], acc = 0;
-  var on = {};
+  var TPP = 48, ticksPerQ = TPP * L.pulse / 4, out = [], acc = 0, on = {};
   L.hits.forEach(function (h) {
     if (h[1] !== bar) return;
     var t = Math.round((h[2] - 1) * TPP);
@@ -508,11 +536,13 @@ function barTickables(VF, bar) {
     var bs = acc * TPP, be = (acc + g) * TPP; acc += g;
     var times = Object.keys(on).map(Number).filter(function (t) { return t >= bs && t < be; }).sort(function (a, b) { return a - b; });
     var cur = bs;
-    function rests(len) {
-      while (len > 0) { var d = fit(len / ticksPerQ); if (!d) break; notes.push(new VF.StaveNote({ keys: ['b/4'], duration: d[1] + 'r', clef: 'percussion' })); len -= d[0] * ticksPerQ; }
+    function rests(from, len) {
+      while (len > 0) { var d = fit(len / ticksPerQ); if (!d) break;
+        out.push({ n: new VF.StaveNote({ keys: ['b/4'], duration: d[1] + 'r', clef: 'percussion' }), at: from / TPP });
+        from += d[0] * ticksPerQ; len -= d[0] * ticksPerQ; }
     }
     times.forEach(function (t, i) {
-      if (t > cur) rests(t - cur);
+      if (t > cur) rests(cur, t - cur);
       var end = i + 1 < times.length ? times[i + 1] : be, d = fit((end - t) / ticksPerQ);
       var hs = on[t], keys = [], accent = false, seen = {};
       hs.forEach(function (h) { var k = VBY[h[0]].key; if (!seen[k]) { seen[k] = 1; keys.push(k); } if (h[3] === 3) accent = true; });
@@ -520,57 +550,61 @@ function barTickables(VF, bar) {
       var n = new VF.StaveNote({ keys: keys, duration: d[1], clef: 'percussion', stem_direction: 1, auto_stem: false });
       if (d[1].indexOf('d') > 0) VF.Dot.buildAndAttach([n], { all: true });
       if (accent) n.addModifier(new VF.Articulation('a>').setPosition(VF.Modifier.Position.ABOVE), 0);
-      notes.push(n);
-      var used_ = d[0] * ticksPerQ; if (end - t - used_ > 0) rests(end - t - used_);
+      out.push({ n: n, at: t / TPP });
+      var used_ = d[0] * ticksPerQ; if (end - t - used_ > 0) rests(t + used_, end - t - used_);
       cur = end;
     });
-    if (cur < be) rests(be - cur);
+    if (cur < be) rests(cur, be - cur);
   });
-  return notes;
+  return out;
 }
 function drawStaff() {
   var VF = Vex.Flow;
-  Array.prototype.slice.call(staffEl.querySelectorAll('svg')).forEach(function (s) { s.remove(); });
+  Array.prototype.slice.call(staffEl.querySelectorAll('svg, div.vf')).forEach(function (s) { s.remove(); });
   staffBars = [];
-  var W = staffEl.clientWidth || 600, minBar = Math.max(150, PPB * 34);
-  var perLine = Math.max(1, Math.min(L.bars, Math.floor((W - 70) / minBar)));
-  while (perLine > 1 && L.bars % perLine) perLine--;
-  var lines = Math.ceil(L.bars / perLine), lineH = 118;
-  var div = document.createElement('div'); staffEl.appendChild(div);
-  var ren = new VF.Renderer(div, VF.Renderer.Backends.SVG); ren.resize(W, lines * lineH + 10);
+  if (!views.staff) return;
+  var W = staffEl.clientWidth || 600, lay = layout(W), lineH = 132;
+  var div = document.createElement('div'); div.className = 'vf'; staffEl.appendChild(div);
+  var ren = new VF.Renderer(div, VF.Renderer.Backends.SVG); ren.resize(W, lay.lines * lineH + 16);
   var ctx = ren.getContext();
-  for (var ln = 0; ln < lines; ln++) {
-    var x = 6, y = ln * lineH + 10;
-    for (var bi = 0; bi < perLine; bi++) {
-      var bar = ln * perLine + bi + 1; if (bar > L.bars) break;
-      var extra = bi === 0 ? (ln === 0 ? 70 : 42) : 0;
-      var w = (W - 14 - (ln === 0 ? 70 : 42)) / perLine + extra;
-      var st = new VF.Stave(x, y, w);
+  for (var ln = 0; ln < lay.lines; ln++) {
+    var y = ln * lineH + 30, lineBars = Math.min(lay.per, L.bars - ln * lay.per);
+    for (var bi = 0; bi < lineBars; bi++) {
+      var bar = ln * lay.per + bi + 1, x0 = barX(bi, lay);
+      var sx = bi === 0 ? 6 : x0, st = new VF.Stave(sx, y, x0 + lay.barW - sx);
       if (bi === 0) st.addClef('percussion');
       if (bar === 1) st.addTimeSignature(L.meter[0] + '/' + L.meter[1]);
       if (bar === 1) st.setBegBarType(VF.Barline.type.REPEAT_BEGIN);
       if (bar === L.bars) st.setEndBarType(VF.Barline.type.REPEAT_END);
+      st.setNoteStartX(x0);
       st.setContext(ctx).draw();
-      var notes = barTickables(VF, bar);
+      var items = barTickables(VF, bar), notes = items.map(function (o) { return o.n; });
       var voice = new VF.Voice({ num_beats: L.meter[0], beat_value: L.meter[1] }).setMode(VF.Voice.Mode.SOFT);
       voice.addTickables(notes);
       var groups = L.group.map(function (g) { return new VF.Fraction(g, L.pulse); });
       var beams = VF.Beam.generateBeams(notes, { groups: groups, maintain_stem_directions: true });
-      new VF.Formatter().joinVoices([voice]).format([voice], w - (st.getNoteStartX() - x) - 14);
+      new VF.Formatter().joinVoices([voice]).format([voice], lay.barW - 10);
+      /* put every note in the middle of its pulse cell, so the staff and the pulseblock line up */
+      items.forEach(function (o) {
+        var whole = Math.floor(o.at + 1e-9), k = subdivOf(bar, whole + 1);
+        var left = x0 + (o.at + 0.5 / k) * lay.cw - o.n.getGlyphWidth() / 2, tc = o.n.getTickContext();
+        o.n.setStave(st);
+        tc.setX(left - st.getNoteStartX());
+        tc.setX(tc.getX() + (left - o.n.getAbsoluteX()));
+      });
       voice.draw(ctx, st);
       beams.forEach(function (b) { b.setContext(ctx).draw(); });
-      staffBars.push({ x0: st.getNoteStartX(), x1: x + w - 8, y: st.getYForLine(0) - 6, h: st.getYForLine(4) - st.getYForLine(0) + 12 });
-      x += w;
+      staffBars.push({ x0: x0, x1: x0 + lay.barW, y: st.getYForLine(0) - 6, h: st.getYForLine(4) - st.getYForLine(0) + 12 });
     }
   }
 }
 function moveStaffHead(pos) {
-  if (pos < 0 || !staffBars.length) { staffHead.style.display = 'none'; return; }
+  if (pos < 0 || !staffBars.length || !views.staff) { staffHead.style.display = 'none'; return; }
   var bf = pos * L.bars, bar = Math.floor(bf), r = bf - bar, b = staffBars[bar];
   if (!b) return;
   staffHead.style.display = 'block';
   staffHead.style.left = (b.x0 + (b.x1 - b.x0) * r) + 'px';
-  staffHead.style.top = (b.y + 0) + 'px'; staffHead.style.height = b.h + 'px';
+  staffHead.style.top = b.y + 'px'; staffHead.style.height = b.h + 'px';
 }
 
 /* ── STEP CARD: the step, and what each voice does ─────────────────────────── */
@@ -630,26 +664,34 @@ function drawCard() {
 }
 
 /* ── LOAD A STEP ────────────────────────────────────────────────────────────── */
-function loadStep(i) {
+function loadStep(i, keepState) {
   var was = playing; if (playing) stop();
+  if (S !== STEPS[i]) region = null;
   stepIx = i; S = STEPS[i]; localStorage.setItem('rf.step', S.n);
-  L = S;
+  var full = S;
   if (voiceMode === 'authentic' && S.authentic) {
-    L = Object.assign({}, S, { hits: S.authentic.hits, ensemble: S.authentic });
-    if (S.authentic.tempo) L.tempo = S.authentic.tempo;
+    full = Object.assign({}, S, { hits: S.authentic.hits, ensemble: S.authentic });
+    if (S.authentic.tempo) full.tempo = S.authentic.tempo;
   }
+  if (!region) region = [1, S.bars];
+  var r0 = region[0], r1 = region[1];
+  L = Object.assign({}, full, { bars: r1 - r0 + 1, barOffset: r0 - 1,
+    hits: full.hits.filter(function (h) { return h[1] >= r0 && h[1] <= r1; }).map(function (h) { return [h[0], h[1] - r0 + 1, h[2], h[3]]; }) });
+  var bf = document.getElementById('barFrom'), bt = document.getElementById('barTo');
+  bf.max = bt.max = S.bars; bf.value = r0; bt.value = r1;
   document.getElementById('modeAuth').classList.toggle('on', voiceMode === 'authentic');
   document.getElementById('modeKit').classList.toggle('on', voiceMode === 'kit');
   PPB = L.group.reduce(function (a, b) { return a + b; }, 0); N = PPB * L.bars;
-  var ids = {}; L.hits.forEach(function (h) { ids[h[0]] = 1; });
+  var ids = {}; full.hits.forEach(function (h) { ids[h[0]] = 1; });
   used = VOICES.filter(function (v) { return ids[v.id]; });
-  muted = {};
-  tempo = L.tempo; document.getElementById('tempo').value = tempo; document.getElementById('tempoOut').textContent = '♩ ' + tempo;
+  if (!keepState) { muted = {}; tempo = L.tempo; }
+  document.getElementById('tempo').value = tempo; document.getElementById('tempoOut').textContent = '♩ ' + tempo;
   document.getElementById('stepnum').textContent = 'Step ' + L.n + ' of ' + RF.TOTAL;
   document.getElementById('prev').disabled = i === 0;
   document.getElementById('next').disabled = i >= STEPS.length - 1;
   document.getElementById('ringkey').innerHTML = 'Rings, outer to inner: ' + used.map(function (v) { return '<b>' + v.label + '</b>'; }).join(' · ') +
-    '. One revolution is the whole ' + L.bars + '-bar loop, starting at 12 o\'clock.';
+    '. One revolution is ' + (L.bars === S.bars ? 'the whole ' + L.bars + '-bar loop' : 'bars ' + barLabel(1) + '–' + barLabel(L.bars)) + ', starting at 12 o\'clock.';
+  applyViews();
   FIELD = computeField(); buildEvents(); prepCells(); drawCard(); drawGrid(); drawStaff(); sizeRing(); draw(-1);
   if (was) start();
 }
@@ -660,7 +702,32 @@ document.getElementById('prev').onclick = function () { if (stepIx > 0) loadStep
 document.getElementById('next').onclick = function () { if (stepIx < STEPS.length - 1) loadStep(stepIx + 1); };
 document.getElementById('tempo').oninput = function () { setTempo(+this.value); };
 document.getElementById('vol').oninput = function () { if (master) master.gain.value = +this.value; };
-function setMode(m) { voiceMode = m; localStorage.setItem('rf.mode', m); loadStep(stepIx); }
+function setMode(m) { voiceMode = m; localStorage.setItem('rf.mode', m); loadStep(stepIx, true); }
+function applyViews() {
+  var m = document.getElementById('main');
+  m.classList.toggle('noring', !views.ring);
+  m.classList.toggle('ringonly', views.ring && !views.staff && !views.grid);
+  document.getElementById('staffPaper').classList.toggle('hidden', !views.staff);
+  document.getElementById('gridPaper').classList.toggle('hidden', !views.grid);
+  document.getElementById('vRing').classList.toggle('on', views.ring);
+  document.getElementById('vStaff').classList.toggle('on', views.staff);
+  document.getElementById('vGrid').classList.toggle('on', views.grid);
+}
+function toggleView(k) {
+  views[k] = !views[k]; localStorage.setItem('rf.views', JSON.stringify(views));
+  applyViews(); sizeRing(); drawGrid(); drawStaff(); draw(position());
+}
+document.getElementById('vRing').onclick = function () { toggleView('ring'); };
+document.getElementById('vStaff').onclick = function () { toggleView('staff'); };
+document.getElementById('vGrid').onclick = function () { toggleView('grid'); };
+function setRegion(a, b) {
+  a = Math.max(1, Math.min(S.bars, a | 0)); b = Math.max(1, Math.min(S.bars, b | 0));
+  if (b < a) { var t = a; a = b; b = t; }
+  region = [a, b]; loadStep(stepIx, true);
+}
+document.getElementById('barFrom').onchange = function () { setRegion(+this.value, +document.getElementById('barTo').value); };
+document.getElementById('barTo').onchange = function () { setRegion(+document.getElementById('barFrom').value, +this.value); };
+document.getElementById('barAll').onclick = function () { setRegion(1, S.bars); };
 document.getElementById('modeAuth').onclick = function () { setMode('authentic'); };
 document.getElementById('modeKit').onclick = function () { setMode('kit'); };
 document.getElementById('countin').onclick = function () { countIn = !countIn; this.classList.toggle('on', countIn); };
