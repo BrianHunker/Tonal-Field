@@ -115,7 +115,7 @@ body.fit main.noring { grid-template-columns: 1fr; }
 body.fit .ringbox { aspect-ratio: auto; }
 body.fit .lower { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; }
 body.fit .lower .paper { margin-bottom: 0; overflow: hidden; flex: none; }
-main.noguide { grid-template-columns: 1fr !important; justify-items: center; }
+main.noguide { justify-items: center; }
 main.noguide #cardcol { display: none; }
 .ringbox { touch-action: none; }
 .ringbox:fullscreen { width: 100vw !important; height: 100vh !important; border: none; border-radius: 0; aspect-ratio: auto; }
@@ -162,6 +162,7 @@ body.fit .paper h3 span { display: none; }
   <button class="view" id="mBar" title="One bar per revolution, advancing bar by bar">Bar</button>
   <button class="view" id="mSpiral" title="The loop wound on a torus: each bar one turn around the tube, the whole loop once around the ring">Spiral</button>
   <button class="view" id="mLock" title="Ride the spiral: the view from inside, travelling along the loop's axis — the bar's clock face spiralling ahead, NOW on the near rim">Lock</button>
+  <button class="view" id="vFloor" title="The dancers' steps on a floor chart, animated with the loop">Floor</button>
   <button class="view on" id="vGuide">Guide</button>
   <button class="view on" id="vStaff">Notation</button>
   <button class="view on" id="vGrid">Pulseblock</button>
@@ -170,6 +171,9 @@ body.fit .paper h3 span { display: none; }
 <main id="main">
   <div class="ringcol">
     <div class="ringbox" id="ringbox"><canvas id="ring"></canvas><div class="ringhint" id="ringhint"></div></div>
+  </div>
+  <div class="floorcol hidden" id="floorcol">
+    <div class="ringbox floorbox" id="floorbox"><canvas id="floor"></canvas><div class="ringhint" id="floorhint"></div></div>
   </div>
   <div id="cardcol">
     <div class="card" id="card"></div>
@@ -181,7 +185,7 @@ body.fit .paper h3 span { display: none; }
 </section>
 
 <script src="vendor/vexflow-bravura.js?v=4.2.5"></script>
-<script src="steps.js?v=11"></script>
+<script src="steps.js?v=12"></script>
 <script>
 (function () {
 'use strict';
@@ -276,7 +280,7 @@ var N = 0, PPB = 0;      // pulses in the loop, pulses per bar
 var tempo = 116;
 var voiceMode = localStorage.getItem('rf.mode') || 'authentic';   // 'authentic' (default) or 'kit'
 var S = null, FIELD = [];
-var views = { ring: true, staff: true, grid: true, guide: true };
+var views = { ring: true, staff: true, grid: true, guide: true, floor: false };
 var ringMode = { bar: false, spiral: false, lock: false };
 try { var sm = JSON.parse(localStorage.getItem('rf.ringmode') || 'null'); if (sm) ringMode = sm; } catch (e) {}
 try { var sv = JSON.parse(localStorage.getItem('rf.views') || 'null'); if (sv) { views = sv; if (views.guide === undefined) views.guide = true; } } catch (e) {}
@@ -439,6 +443,7 @@ function position() {   // 0..1 through the loop, or -1 when stopped / counting 
 
 /* ── RINGS ──────────────────────────────────────────────────────────────────── */
 var ring = document.getElementById('ring'), rctx = ring.getContext('2d');
+var floorCv = document.getElementById('floor'), fctx = floorCv.getContext('2d');
 var cells = [];   // per voice row: [{f0,f1,vel}] occupied sub-sectors
 function prepCells() {
   cells = used.map(function (v) {
@@ -452,12 +457,13 @@ function prepCells() {
 function sizeRing() {
   var r = ring.getBoundingClientRect(), d = window.devicePixelRatio || 1;
   ring.width = Math.round(r.width * d); ring.height = Math.round(r.height * d);
+  var fr = floorCv.getBoundingClientRect(); floorCv.width = Math.round(fr.width * d); floorCv.height = Math.round(fr.height * d);
 }
 function sector(ctx, cx, cy, r0, r1, a0, a1) {
   ctx.beginPath(); ctx.arc(cx, cy, r1, a0, a1); ctx.arc(cx, cy, r0, a1, a0, true); ctx.closePath();
 }
 function draw(pos) {
-  drawRing(pos); moveGridHead(pos); moveStaffHead(pos);
+  drawRing(pos); moveGridHead(pos); moveStaffHead(pos); drawFloor();
 }
 function currentBar(pos) { return pos >= 0 ? Math.min(L.bars - 1, Math.floor(pos * L.bars + 1e-9)) : 0; }
 /* FULL SCREEN: double-click the circle. Space plays and stops, Esc leaves, and in full screen
@@ -778,6 +784,100 @@ function drawTunnel(pos) {
   var gp = pos >= 0 ? Math.floor(pos * N + 1e-9) : -1;
   ctx.fillText(L.meter[0] + '/' + L.meter[1] + (gp >= 0 ? ' · bar ' + barLabel(Math.floor(gp / PPB) + 1) + ' · ' + ((gp % PPB) + 1) : ' · ' + B + ' bars'), 10 * d, 10 * d);
   drawMarkLegend(ctx, W, d);
+}
+/* ── FLOOR CHART ─────────────────────────────────────────────────────────────
+   The dancers' steps seen from above, in time with the loop. A step's figure is a cycle of steps;
+   each step names the foot, the kind of step (forward, back, side, close) and the couple's total
+   turn once it lands. The couple travels along the line of dance (left to right here) and the
+   camera follows them, so the floor slides by underneath. Leader: light prints; follower: gold.
+   Step 1 of every bar is ringed, so you can watch which foot carries the accent. Schematic:
+   step sizes are approximate, directions and turn amounts follow the figure's chart. */
+var FIGURES = {
+  'waltz-natural': {
+    name: 'Natural turn (Viennese waltz)', travel: 0.32, d: 0.16, off: 0.08,
+    // [leader foot, leader step, follower foot, follower step, couple turn after the step (degrees, clockwise)]
+    steps: [['R', 'fwd', 'L', 'back', 0], ['L', 'side', 'R', 'side', 135], ['R', 'close', 'L', 'close', 180],
+            ['L', 'back', 'R', 'fwd', 180], ['R', 'side', 'L', 'side', 315], ['L', 'close', 'R', 'close', 360]],
+    say: ['1 · leader R forward, follower L back — begin turning right', '2 · side steps, 3/8 turn', '3 · close the feet: half a turn done',
+          '4 · leader L back, follower R forward', '5 · side steps, 3/8 turn', '6 · close: one full turn in two bars']
+  }
+};
+function phaseTotal() { if (!playing) return -1; var x = phaseAt(AC.currentTime); return x < 0 ? -1 : x; }
+function floorState(F, k) {   // couple centre, leader heading (radians, world: x along the line of dance, y toward the wall) after global step k
+  var n = F.steps.length, cyc = Math.floor(k / n), j = ((k % n) + n) % n;
+  var turn = (cyc * 360 + F.steps[j][4]) * Math.PI / 180;
+  return { c: [k * F.travel, 0], h: -turn };   // clockwise = negative in world coordinates
+}
+function bodyAt(F, cx, cy, h, who) {   // closed hold: face to face, each partner slightly to the other's right
+  var c = Math.cos(h), s_ = Math.sin(h), sg = who === 'lead' ? -1 : 1, off = F.off || 0;
+  return [cx + sg * F.d * c + off * s_ * (who === 'lead' ? 1 : 1), cy + sg * F.d * s_ - off * c * (who === 'lead' ? 1 : 1)];
+}
+function footAt(F, k, who) {   // where the stepping foot of 'lead' or 'follow' lands on global step k
+  var st = floorState(F, k), j = ((k % F.steps.length) + F.steps.length) % F.steps.length, row = F.steps[j];
+  var foot = who === 'lead' ? row[0] : row[2], kind = who === 'lead' ? row[1] : row[3];
+  var f = [Math.cos(st.h), Math.sin(st.h)]; if (who === 'follow') f = [-f[0], -f[1]];   // partners face each other
+  var l = [-f[1], f[0]], sgn = foot === 'L' ? 1 : -1;
+  var body = bodyAt(F, st.c[0], st.c[1], st.h, who);
+  var a = kind === 'fwd' ? 0.16 : kind === 'back' ? -0.16 : 0, b = kind === 'side' ? 0.17 : kind === 'close' ? 0.06 : 0.08;
+  return { x: body[0] + a * f[0] + sgn * b * l[0], y: body[1] + a * f[1] + sgn * b * l[1], h: Math.atan2(f[1], f[0]), foot: foot, kind: kind, body: body, f: f };
+}
+function drawFoot(ctx, X, Y, ang, foot, sc, fill, alpha, ringed, num, d) {
+  ctx.save(); ctx.translate(X, Y); ctx.rotate(ang); ctx.globalAlpha = alpha;
+  var L = 0.105 * sc, W = 0.038 * sc, mir = foot === 'L' ? -1 : 1;
+  ctx.beginPath(); ctx.ellipse(L * 0.18, mir * W * 0.12, L * 0.62, W, mir * 0.12, 0, 7); ctx.fillStyle = fill; ctx.fill();   // sole
+  ctx.beginPath(); ctx.ellipse(-L * 0.62, 0, L * 0.28, W * 0.78, 0, 0, 7); ctx.fill();                                    // heel
+  if (ringed) { ctx.beginPath(); ctx.ellipse(0, 0, L * 1.15, W * 2.1, 0, 0, 7); ctx.strokeStyle = fill; ctx.lineWidth = 1.5 * d; ctx.stroke(); }
+  ctx.rotate(-ang); ctx.globalAlpha = Math.min(1, alpha * 1.4); ctx.fillStyle = '#111'; ctx.font = 'bold ' + Math.max(9 * d, 0.06 * sc) + 'px IBM Plex Mono, monospace';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(foot + (num ? num : ''), 0, 0);
+  ctx.restore();
+}
+function drawFloor() {
+  if (!views.floor || !S) return;
+  var ctx = fctx, W = floorCv.width, H = floorCv.height, d = window.devicePixelRatio || 1;
+  ctx.clearRect(0, 0, W, H);
+  var F = S.floor && FIGURES[S.floor.figure], hint = document.getElementById('floorhint');
+  if (!F) {
+    ctx.fillStyle = '#77756c'; ctx.font = Math.min(16 * d, W * 0.035) + 'px IBM Plex Sans, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('No floor chart for this dance yet', W / 2, H / 2); hint.textContent = ''; return;
+  }
+  var every = S.floor.every || 1, P = phaseTotal(), kNow = P < 0 ? 0 : P * N / every;   // steps since the start, fractional
+  var k0 = Math.floor(kNow), u = kNow - k0, e = u * u * (3 - 2 * u);                    // ease between steps
+  var A = floorState(F, k0), B = floorState(F, k0 + 1);
+  var cx = A.c[0] + (B.c[0] - A.c[0]) * e, cy = A.c[1] + (B.c[1] - A.c[1]) * e, hh = A.h + (B.h - A.h) * e;
+  var sc = Math.min(W, H) / 2.1;   // pixels per metre: 2.1 m across
+  var toX = function (x) { return W / 2 + (x - cx) * sc; }, toY = function (y) { return H / 2 - (y - cy) * sc; };
+  // floorboards along the line of dance, sliding by
+  ctx.strokeStyle = '#1f1e1c'; ctx.lineWidth = 1 * d;
+  for (var gy = Math.floor((cy - 1) / 0.12) * 0.12; gy < cy + 1; gy += 0.12) { ctx.beginPath(); ctx.moveTo(0, toY(gy)); ctx.lineTo(W, toY(gy)); ctx.stroke(); }
+  for (var gx = Math.floor((cx - 1.2) / 0.6) * 0.6; gx < cx + 1.2; gx += 0.6) { ctx.beginPath(); ctx.moveTo(toX(gx), 0); ctx.lineTo(toX(gx), H); ctx.stroke(); }
+  ctx.fillStyle = '#6f6d66'; ctx.font = Math.min(13 * d, W * 0.028) + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  if (!labelsOff) { ctx.fillText('wall ↑', 10 * d, 10 * d); ctx.fillText('line of dance →', 10 * d, 10 * d + 16 * d); ctx.textAlign = 'right'; ctx.fillText(F.name, W - 10 * d, 10 * d); }
+  // prints: the last few steps fading, the coming ones as outlines
+  var n = F.steps.length;
+  // the couple's path: the line of dance
+  ctx.setLineDash([4 * d, 6 * d]); ctx.strokeStyle = '#3a3935'; ctx.beginPath(); ctx.moveTo(0, toY(0)); ctx.lineTo(W, toY(0)); ctx.stroke(); ctx.setLineDash([]);
+  for (var k = k0 - 3; k <= k0 + 2; k++) {
+    var past = k <= k0, age = k0 - k, alpha = past ? Math.max(0.15, 1 - age * 0.25) : 0.2;
+    var stepTime = k * every, inBar = ((Math.round(stepTime) % PPB) + PPB) % PPB === 0, num = ((k % n) + n) % n + 1;
+    ['follow', 'lead'].forEach(function (who) {
+      var ft = footAt(F, k, who);
+      drawFoot(ctx, toX(ft.x), toY(ft.y), -ft.h, ft.foot, sc, who === 'lead' ? '#dcd8c8' : '#c9a35e', alpha, inBar, null, d);
+    });
+  }
+  // the two dancers: shoulders and a nose, at the couple's current place
+  [['lead', '#dcd8c8'], ['follow', '#c9a35e']].forEach(function (pr) {
+    var bb = bodyAt(F, cx, cy, hh, pr[0]), fh = pr[0] === 'lead' ? hh : hh + Math.PI;
+    ctx.save(); ctx.translate(toX(bb[0]), toY(bb[1])); ctx.rotate(-fh); ctx.globalAlpha = 0.55;
+    ctx.beginPath(); ctx.ellipse(0, 0, 0.09 * sc, 0.21 * sc, 0, 0, 7); ctx.strokeStyle = pr[1]; ctx.lineWidth = 2 * d; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0.09 * sc, 0); ctx.lineTo(0.15 * sc, 0); ctx.stroke(); ctx.restore();
+  });
+  // which way the couple turns
+  ctx.globalAlpha = 0.5; ctx.strokeStyle = '#8a887f'; ctx.lineWidth = 1.5 * d; var rr = 0.42 * sc, X0 = toX(cx), Y0 = toY(cy);
+  ctx.beginPath(); ctx.arc(X0, Y0, rr, -Math.PI * 0.85, -Math.PI * 0.15); ctx.stroke();
+  var ae = -Math.PI * 0.15; ctx.beginPath(); ctx.moveTo(X0 + rr * Math.cos(ae), Y0 + rr * Math.sin(ae)); ctx.lineTo(X0 + rr * Math.cos(ae) - 8 * d, Y0 + rr * Math.sin(ae) - 6 * d); ctx.moveTo(X0 + rr * Math.cos(ae), Y0 + rr * Math.sin(ae)); ctx.lineTo(X0 + rr * Math.cos(ae) + 2 * d, Y0 + rr * Math.sin(ae) - 10 * d); ctx.stroke();
+  ctx.globalAlpha = 1;
+  var j = ((k0 % n) + n) % n;
+  hint.textContent = labelsOff ? '' : (P < 0 ? 'press play · ' : '') + F.say[j];
 }
 (function orbit() {
   var drag = null, pts = {};
@@ -1129,14 +1229,16 @@ function fitLayout() {
   var fit = window.innerWidth >= 960 && window.innerHeight >= 600, m = document.getElementById('main'), rb = document.getElementById('ringbox');
   document.body.classList.toggle('fit', fit);
   var papers = [document.getElementById('staffPaper'), document.getElementById('gridPaper')];
-  if (!fit) { m.style.height = ''; rb.style.width = rb.style.height = ''; papers.forEach(function (p) { p.style.height = ''; }); return; }
+  if (!fit) { m.style.height = ''; rb.style.width = rb.style.height = ''; document.getElementById('floorbox').style.width = document.getElementById('floorbox').style.height = ''; papers.forEach(function (p) { p.style.height = ''; }); return; }
   var avail = window.innerHeight - document.querySelector('.header').offsetHeight - document.querySelector('.toolbar').offsetHeight;
-  var lowerOn = views.staff || views.grid, topOn = views.ring || views.guide;
+  var lowerOn = views.staff || views.grid, topOn = views.ring || views.guide || views.floor;
   var topH = topOn ? Math.floor(lowerOn ? avail * 2 / 3 : avail) : 0;
   m.style.height = topH + 'px'; m.classList.toggle('hidden', !topOn);
-  var side = Math.max(160, topH - 22);
-  if (!views.guide) side = Math.min(side, window.innerWidth - 44);
+  var nSq = (views.ring ? 1 : 0) + (views.floor ? 1 : 0), side = Math.max(160, topH - 22);
+  var room = window.innerWidth - 44 - 18 * Math.max(0, nSq - (views.guide ? 0 : 1)) - (views.guide ? 420 : 0);
+  if (nSq) side = Math.max(160, Math.min(side, Math.floor(room / nSq)));
   rb.style.width = rb.style.height = side + 'px';
+  var fb = document.getElementById('floorbox'); fb.style.width = fb.style.height = side + 'px';
   var lowerH = avail - topH - 10, shown = papers.filter(function (p, i) { return i === 0 ? views.staff : views.grid; });
   var each = Math.floor((lowerH - 8 * (shown.length - 1)) / Math.max(1, shown.length));
   shown.forEach(function (p) { p.style.height = each + 'px'; });
@@ -1145,6 +1247,11 @@ function applyViews() {
   var m = document.getElementById('main');
   m.classList.toggle('noring', !views.ring);
   m.classList.toggle('noguide', !views.guide);
+  document.getElementById('floorcol').classList.toggle('hidden', !views.floor);
+  document.getElementById('vFloor').classList.toggle('on', views.floor);
+  var cols = []; if (views.ring) cols.push('auto'); if (views.floor) cols.push('auto'); if (views.guide) cols.push('1fr');
+  m.style.gridTemplateColumns = document.body.classList.contains('fit') || window.innerWidth >= 960 ? cols.join(' ') || '1fr' : '1fr';
+  m.style.justifyContent = views.guide ? '' : 'center';
   document.getElementById('vGuide').classList.toggle('on', views.guide);
   document.getElementById('mBar').classList.toggle('on', ringMode.bar);
   document.getElementById('mSpiral').classList.toggle('on', ringMode.spiral);
@@ -1163,6 +1270,7 @@ document.getElementById('vRing').onclick = function () { toggleView('ring'); };
 document.getElementById('vStaff').onclick = function () { toggleView('staff'); };
 document.getElementById('vGrid').onclick = function () { toggleView('grid'); };
 document.getElementById('vGuide').onclick = function () { toggleView('guide'); };
+document.getElementById('vFloor').onclick = function () { toggleView('floor'); };
 function toggleRingMode(k) {
   if (k === 'lock') { if (!ringMode.spiral) { ringMode.spiral = true; ringMode.lock = true; } else ringMode.lock = !ringMode.lock; }
   else ringMode[k] = !ringMode[k]; localStorage.setItem('rf.ringmode', JSON.stringify(ringMode)); applyViews(); drawRing(position()); }

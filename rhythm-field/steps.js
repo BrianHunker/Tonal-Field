@@ -206,6 +206,7 @@
       hits: huayno() },
     { n: 5, stage: 1, id: 'valzer', title: 'Valzer', origin: 'Italy', catalog: 'World',
       meter: [3, 4], pulse: 4, group: [1, 1, 1], bars: 4, tempo: 168,
+      floor: { figure: 'waltz-natural', every: 1 },
       step: 'Three even beats: the first is low, the other two high. The cycle is now odd.',
       listen: 'Kick on 1, snare on 2 and 3, the hi-hat on every beat: oom-pah-pah. Every rhythm so far divided by two; this one counts in threes, but its beats are still all equal. Bar 4 shows what the next steps will be made of: a dotted-eighth and sixteenth on beat 1, and on beat 3 a long note that ends in a two-stroke drag, a pickup into the repeat.',
       kitNote: 'The liscio band\'s oom-pah-pah in kit form: double bass (kick) on 1, guitar and accordion chords (snare) on 2 and 3. The drag at the end of bar 4 is two 64th notes. Tempo ♩ 168 is a guess at a brisk liscio waltz; tap a recording to set it.',
