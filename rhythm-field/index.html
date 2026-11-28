@@ -37,8 +37,9 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
 @media (max-width: 1100px){ .site-link { position: static; transform: none; font-size: 15px; } }
 .attribution { font-family: var(--font-mono); font-size: 10px; color: #888; padding-left: 12px; border-left: 1px solid #333; margin-left: auto; }
 
-.toolbar { width: 100%; padding: 8px 22px; border-bottom: 1px solid var(--line); background: #1e1e1e;
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.toolbar { width: 100%; padding: 6px 22px; border-bottom: 1px solid var(--line); background: #1e1e1e;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.toolbar button { padding: 4px 9px; }
 button { font: inherit; color: var(--ink); background: #333; border: 1px solid #484848; border-radius: 4px; padding: 5px 12px; cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--gold); }
 button:disabled { opacity: .35; cursor: default; }
@@ -46,9 +47,9 @@ button.on { background: #4a3d16; border-color: var(--gold); color: #f3e3a6; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 label { color: var(--dim); font-size: 11px; display: inline-flex; align-items: center; gap: 6px; }
 label output { font-family: var(--font-mono); color: var(--ink); min-width: 3.2em; }
-input[type=range] { width: 90px; accent-color: var(--gold); }
+input[type=range] { width: 74px; accent-color: var(--gold); }
 .sep { width: 1px; height: 22px; background: #3a3a3a; }
-.odo { font-family: var(--font-mono); font-size: 12px; color: #f0e6b8; background: #111; border: 1px solid #3a3a3a; border-radius: 4px; padding: 4px 8px; min-width: 11.5em; text-align: center; }
+.odo { font-family: var(--font-mono); font-size: 12px; color: #f0e6b8; background: #111; border: 1px solid #3a3a3a; border-radius: 4px; padding: 3px 7px; min-width: 10.5em; text-align: center; }
 .stepnum { font-family: var(--font-mono); font-size: 12px; color: var(--ink); min-width: 8em; text-align: center; }
 #play { min-width: 74px; }
 
@@ -57,36 +58,36 @@ main { display: grid; padding-bottom: 4px !important; grid-template-columns: 1fr
 
 .ringbox { position: relative; width: 100%; aspect-ratio: 1; background: #000; border: 1px solid #2e2e2e; border-radius: 6px; }
 .ringbox canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ringkey { margin-top: 8px; font-size: 11px; color: var(--dim); line-height: 1.5; }
+.ringkey { margin-top: 10px; font-size: 16px; color: var(--dim); line-height: 1.5; }
 .ringkey b { color: var(--ink); font-weight: 500; }
 
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 16px; margin-bottom: 14px; }
-.stage { font-size: 11px; color: var(--dim); letter-spacing: .04em; text-transform: uppercase; }
-.title { font-family: var(--font-serif); font-style: italic; font-size: 22px; color: #eeeadc; margin: 4px 0 2px; }
-.meta { font-family: var(--font-mono); font-size: 11px; color: var(--dim); }
-.steptext { margin-top: 10px; font-size: 14px; line-height: 1.5; color: #e6e3d6; }
-.listen { margin-top: 8px; font-size: 13px; line-height: 1.5; color: #bcb9ae; }
-.stageintro { margin-top: 10px; padding-top: 10px; border-top: 1px solid #383838; font-size: 12px; line-height: 1.5; color: #a9a69b; }
-table.read { margin-top: 12px; border-collapse: collapse; width: 100%; font-size: 12px; }
-table.read th { text-align: left; font-weight: 500; color: var(--dim); font-size: 10px; text-transform: uppercase; letter-spacing: .04em; padding: 4px 8px 4px 0; border-bottom: 1px solid #3a3a3a; }
-table.read td { padding: 5px 8px 5px 0; border-bottom: 1px solid #313131; vertical-align: top; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 18px 22px; margin-bottom: 14px; }
+.stage { font-size: 15px; color: var(--dim); letter-spacing: .04em; text-transform: uppercase; }
+.title { font-family: var(--font-serif); font-style: italic; font-size: 32px; color: #eeeadc; margin: 6px 0 4px; }
+.meta { font-family: var(--font-mono); font-size: 15px; color: var(--dim); }
+.steptext { margin-top: 14px; font-size: 21px; line-height: 1.5; color: #e6e3d6; }
+.listen { margin-top: 12px; font-size: 18px; line-height: 1.5; color: #bcb9ae; }
+.stageintro { margin-top: 14px; padding-top: 14px; border-top: 1px solid #383838; font-size: 17px; line-height: 1.5; color: #a9a69b; }
+table.read { margin-top: 16px; border-collapse: collapse; width: 100%; font-size: 17px; }
+table.read th { text-align: left; font-weight: 500; color: var(--dim); font-size: 13px; text-transform: uppercase; letter-spacing: .04em; padding: 4px 8px 4px 0; border-bottom: 1px solid #3a3a3a; }
+table.read td { padding: 7px 10px 7px 0; border-bottom: 1px solid #313131; vertical-align: top; }
 table.read td.v { color: #e6e3d6; white-space: nowrap; }
 table.read td.n { font-family: var(--font-mono); color: var(--ink); }
-table.read td.x { font-family: var(--font-mono); color: var(--dim); font-size: 11px; }
+table.read td.x { font-family: var(--font-mono); color: var(--dim); font-size: 15px; }
 
 .lower { padding: 0 22px 22px; }
 @media (max-width: 960px){ .lower { padding: 0 16px 16px; } }
-.paper { background: var(--paper); color: #111; border-radius: 6px; padding: 12px 14px 14px; margin-bottom: 14px; position: relative; overflow: hidden; }
-.paper h3 { font-family: var(--font-sans); font-size: 11px; font-weight: 500; color: #666; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+.paper { background: var(--paper); color: #111; border-radius: 6px; padding: 10px 14px 8px; margin-bottom: 14px; position: relative; overflow: hidden; }
+.paper h3 { font-family: var(--font-sans); font-size: 15px; font-weight: 500; color: #666; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
 #staff { position: relative; }
 #staff svg { display: block; }
 #staffhead { position: absolute; width: 2px; background: rgba(196, 160, 40, .75); pointer-events: none; display: none; }
 #grid svg { display: block; }
 #grid .vlabel { cursor: pointer; }
 #grid .vlabel:hover { fill: #8a6d10; }
-.note { font-size: 11px; color: #777; margin-top: 6px; }
-.next-hint { font-size: 12px; color: var(--dim); margin-top: 10px; }
-input[type=number] { font: inherit; font-family: var(--font-mono); font-size: 12px; width: 52px; background: #151515; color: var(--ink);
+.note { font-size: 15px; color: #777; margin-top: 8px; }
+.next-hint { font-size: 16px; color: var(--dim); margin-top: 10px; }
+input[type=number] { font: inherit; font-family: var(--font-mono); font-size: 12px; width: 46px; background: #151515; color: var(--ink);
   border: 1px solid #444; border-radius: 4px; padding: 4px 6px; }
 button.view { padding: 5px 9px; }
 main.noring { grid-template-columns: 1fr; }
@@ -96,6 +97,17 @@ main.ringonly { grid-template-columns: 1fr 1fr; }
 #cardcol .card { flex: 1 1 0; min-height: 0; overflow-y: auto; margin-bottom: 0; }
 @media (max-width: 960px){ #cardcol .card { flex: none; overflow: visible; } }
 .hidden { display: none !important; }
+/* fit: the whole page sits in the window — rings + guide on the top half, notation + pulseblock below */
+body.fit { height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+body.fit main { flex: none; grid-template-columns: auto 1fr; padding: 12px 22px 10px !important; }
+body.fit main.noring { grid-template-columns: 1fr; }
+body.fit .ringbox { aspect-ratio: auto; }
+body.fit .lower { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; }
+body.fit .lower .paper { margin-bottom: 0; }
+body.fit #staffPaper { flex: 0 0 auto; }
+body.fit #gridPaper { flex: 1 1 0; min-height: 0; overflow: auto; }
+body.fit .lower .paper:only-child, body.fit #staffPaper:last-child { flex: 1 1 0; overflow: auto; }
+.paper h3 span { float: right; text-transform: none; letter-spacing: 0; font-weight: 400; color: #888; }
 </style>
 </head>
 <body>
@@ -113,7 +125,7 @@ main.ringonly { grid-template-columns: 1fr 1fr; }
   <div class="sep"></div>
   <button id="play" title="Play / stop (space)">Play</button>
   <label>tempo <input type="range" id="tempo" min="40" max="240" step="1" value="116"><output id="tempoOut">♩ 116</output></label>
-  <button id="ramp" title="Glide from half to double the default tempo over the set duration, then back down over the same time, and again">Tempo ramp</button>
+  <button id="ramp" title="Glide from half to double the default tempo over the set duration, then back down over the same time, and again">Ramp</button>
   <label><input type="number" id="rampMin" min="0.5" max="120" step="0.5" value="5"> min</label>
   <button id="countin" title="One bar of clicks before the loop starts">Count-in</button>
   <span class="odo" id="odo" title="Time played and complete loops since the last reset">0:00 · 0 loops</span>
@@ -127,7 +139,6 @@ main.ringonly { grid-template-columns: 1fr 1fr; }
   <label>bars <input type="number" id="barFrom" min="1" value="1"> to <input type="number" id="barTo" min="1" value="1"></label>
   <button id="barAll" title="Show the whole loop">all</button>
   <div class="sep"></div>
-  <label>show</label>
   <button class="view on" id="vRing">Rings</button>
   <button class="view on" id="vStaff">Notation</button>
   <button class="view on" id="vGrid">Pulseblock</button>
@@ -136,21 +147,18 @@ main.ringonly { grid-template-columns: 1fr 1fr; }
 <main id="main">
   <div class="ringcol">
     <div class="ringbox" id="ringbox"><canvas id="ring"></canvas></div>
-    <div class="ringkey" id="ringkey"></div>
   </div>
   <div id="cardcol">
     <div class="card" id="card"></div>
   </div>
 </main>
 <section class="lower" id="lower">
-  <div class="paper" id="staffPaper"><h3>Standard notation</h3><div id="staff"><div id="staffhead"></div></div>
-      <div class="note">Rendered from the same pulse data as the grid and the rings.</div></div>
-  <div class="paper" id="gridPaper"><h3>Pulseblock</h3><div id="grid"></div>
-      <div class="note">Click a voice name to mute or unmute it. Pulses count from 1 in each bar.</div></div>
+  <div class="paper" id="staffPaper"><h3>Standard notation<span>drawn from the same pulse data as the blocks and rings</span></h3><div id="staff"><div id="staffhead"></div></div></div>
+  <div class="paper" id="gridPaper"><h3>Pulseblock<span>click a voice name to mute it · pulses count from 1 in each bar</span></h3><div id="grid"></div></div>
 </section>
 
 <script src="vendor/vexflow-bravura.js?v=4.2.5"></script>
-<script src="steps.js?v=3"></script>
+<script src="steps.js?v=4"></script>
 <script>
 (function () {
 'use strict';
@@ -476,8 +484,8 @@ function drawRing(pos) {
       ctx.lineTo(cx + Math.cos(a) * (R + (isBar ? 12 : 4) * d), cy + Math.sin(a) * (R + (isBar ? 12 : 4) * d));
       ctx.strokeStyle = isBar ? '#9a988e' : '#4a4a46'; ctx.lineWidth = (isBar ? 1.6 : 1) * d; ctx.stroke();
     });
-    var am = A((b * PPB) / N) + 0.02, rl = R + 22 * d;
-    ctx.fillStyle = '#8a8a86'; ctx.font = (11 * d) + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    var am = A((b * PPB) / N) + 0.02, rl = R + Math.min(26 * d, W * 0.045);
+    ctx.fillStyle = '#8a8a86'; ctx.font = Math.min(16 * d, W * 0.032) + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(String(barLabel(b + 1)), cx + Math.cos(am) * rl, cy + Math.sin(am) * rl);
   }
   // hand
@@ -489,19 +497,19 @@ function drawRing(pos) {
   }
   // centre: meter and bar · pulse
   ctx.fillStyle = '#cfcbbd'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = 'italic ' + (15 * d) + 'px IBM Plex Serif, serif';
-  ctx.fillText(L.meter[0] + '/' + L.meter[1], cx, cy - 9 * d);
-  ctx.font = (11 * d) + 'px IBM Plex Mono, monospace'; ctx.fillStyle = '#8a8a86';
+  ctx.font = 'italic ' + (24 * d) + 'px IBM Plex Serif, serif';
+  ctx.fillText(L.meter[0] + '/' + L.meter[1], cx, cy - 14 * d);
+  ctx.font = (16 * d) + 'px IBM Plex Mono, monospace'; ctx.fillStyle = '#8a8a86';
   if (pos >= 0) {
     var gp = Math.floor(pos * N + 1e-9);
-    ctx.fillText('bar ' + barLabel(Math.floor(gp / PPB) + 1) + ' · ' + ((gp % PPB) + 1), cx, cy + 10 * d);
-  } else ctx.fillText(L.bars === S.bars ? L.bars + ' bars' : 'bars ' + barLabel(1) + '–' + barLabel(L.bars), cx, cy + 10 * d);
+    ctx.fillText('bar ' + barLabel(Math.floor(gp / PPB) + 1) + ' · ' + ((gp % PPB) + 1), cx, cy + 16 * d);
+  } else ctx.fillText(L.bars === S.bars ? L.bars + ' bars' : 'bars ' + barLabel(1) + '–' + barLabel(L.bars), cx, cy + 16 * d);
 }
 
 /* ── SHARED LAYOUT: the pulseblock and the staff use the same bar geometry ───────
    Both papers have the same width. A left gutter holds the voice names (and the clef);
    bars then share the rest equally, so every pulse cell sits exactly under its note.   */
-var GUTTER = 132, RIGHT = 34;
+var GUTTER = 200, RIGHT = 40;
 function layout(W) {
   var usable = W - GUTTER - RIGHT;
   var per = Math.max(1, Math.min(L.bars, Math.floor(usable / (PPB * 22))));
@@ -538,19 +546,24 @@ function gcdFrac(x) {   // smallest unit 1/d (d ≤ 48) that x is a multiple of
 function drawGrid() {
   gridEl.innerHTML = ''; gridHeads = [];
   if (!views.grid) return;
-  var W = gridEl.clientWidth || 600, lay = layout(W), ch = 24, cw = lay.cw;
+  var W = gridEl.clientWidth || 600, lay = layout(W), ch = 32, cw = lay.cw;
+  if (document.body.classList.contains('fit')) {
+    var room = document.getElementById('gridPaper').clientHeight - 50;
+    ch = Math.max(16, Math.min(32, Math.floor((room - lay.lines * 50) / (lay.lines * used.length + 0.5))));
+  }
+  var fs = Math.min(18, Math.round(ch * 0.62));
   var hasSplit = used.some(function (v) { return v.group === 'pitched'; }) && used.some(function (v) { return v.group === 'atonal'; });
   var rowsH = used.length * ch + (hasSplit ? 14 : 0);
-  var lineH = rowsH + 46;
+  var lineH = rowsH + 50;
   var svg = el('svg', { width: W, height: lay.lines * lineH + 6, viewBox: '0 0 ' + W + ' ' + (lay.lines * lineH + 6) }, gridEl);
   var rowY = [], y0 = 0;
   used.forEach(function (v, i) { if (hasSplit && i > 0 && used[i - 1].group !== v.group) y0 += 14; rowY.push(y0); y0 += ch; });
   var beatStarts = {}, acc = 0; L.group.forEach(function (g) { beatStarts[acc] = 1; acc += g; });
   gridGeom = { lay: lay };
   for (var ln = 0; ln < lay.lines; ln++) {
-    var top = ln * lineH + 22, g = el('g', {}, svg);
+    var top = ln * lineH + 24, g = el('g', {}, svg);
     used.forEach(function (v, i) {
-      var t = el('text', { x: GUTTER - 12, y: top + rowY[i] + ch * 0.68, 'text-anchor': 'end', 'font-size': 13,
+      var t = el('text', { x: GUTTER - 14, y: top + rowY[i] + ch * 0.68, 'text-anchor': 'end', 'font-size': fs,
         'font-family': 'IBM Plex Sans, sans-serif', fill: muted[v.id] ? '#bbb' : '#111', class: 'vlabel' }, g);
       t.textContent = v.label;
       t.addEventListener('click', function () { muted[v.id] = !muted[v.id]; drawGrid(); drawRing(position()); });
@@ -560,7 +573,7 @@ function drawGrid() {
       var firstAt = 0; while (used[firstAt].group === used[0].group) firstAt++;
       [['pitched', 0, firstAt], ['atonal', firstAt, used.length]].forEach(function (gr) {
         var yA = top + rowY[gr[1]], yB = top + rowY[gr[2] - 1] + ch, xm = barX(lineBars, lay) + 18;
-        var t = el('text', { x: xm, y: (yA + yB) / 2, 'font-size': 11, fill: '#999', 'text-anchor': 'middle',
+        var t = el('text', { x: xm, y: (yA + yB) / 2, 'font-size': 15, fill: '#999', 'text-anchor': 'middle',
           transform: 'rotate(90 ' + xm + ' ' + ((yA + yB) / 2) + ')', 'font-family': 'IBM Plex Sans, sans-serif' }, g);
         t.textContent = gr[0];
       });
@@ -569,7 +582,7 @@ function drawGrid() {
       var bar = ln * lay.per + bi + 1;
       for (var p = 1; p <= PPB; p++) {
         var x = barX(bi, lay) + (p - 1) * cw, k = subdivOf(bar, p);
-        var pn = el('text', { x: x + cw / 2, y: top - 6, 'text-anchor': 'middle', 'font-size': 9, fill: beatStarts[p - 1] ? '#555' : '#aaa',
+        var pn = el('text', { x: x + cw / 2, y: top - 8, 'text-anchor': 'middle', 'font-size': 13, fill: beatStarts[p - 1] ? '#555' : '#aaa',
           'font-family': 'IBM Plex Mono, monospace' }, g); pn.textContent = p;
         used.forEach(function (v, i) {
           var yy = top + rowY[i];
@@ -585,12 +598,12 @@ function drawGrid() {
           el('line', { x1: x, y1: top, x2: x, y2: top + rowsH, stroke: '#8d8d8d', 'stroke-width': 1.5 }, g);
       }
       var bx = barX(bi, lay);
-      el('line', { x1: bx, y1: top - 16, x2: bx, y2: top + rowsH + 12, stroke: '#111', 'stroke-width': 2.2 }, g);
-      var bn = el('text', { x: bx + 3, y: top + rowsH + 24, 'font-size': 10, fill: '#777', 'font-family': 'IBM Plex Mono, monospace' }, g);
+      el('line', { x1: bx, y1: top - 16, x2: bx, y2: top + rowsH + 8, stroke: '#111', 'stroke-width': 2.2 }, g);
+      var bn = el('text', { x: bx + 3, y: top + rowsH + 24, 'font-size': 13, fill: '#777', 'font-family': 'IBM Plex Mono, monospace' }, g);
       bn.textContent = 'bar ' + barLabel(bar);
     }
     var ex = barX(lineBars, lay);
-    el('line', { x1: ex, y1: top - 16, x2: ex, y2: top + rowsH + 12, stroke: '#111', 'stroke-width': 2.2 }, g);
+    el('line', { x1: ex, y1: top - 16, x2: ex, y2: top + rowsH + 8, stroke: '#111', 'stroke-width': 2.2 }, g);
     gridHeads.push(el('rect', { x: 0, y: top, width: cw, height: rowsH, fill: 'rgba(216,190,60,0.28)', stroke: 'rgba(170,140,20,0.9)', 'stroke-width': 1.2, visibility: 'hidden' }, g));
   }
 }
@@ -648,12 +661,12 @@ function drawStaff() {
   Array.prototype.slice.call(staffEl.querySelectorAll('svg, div.vf')).forEach(function (s) { s.remove(); });
   staffBars = [];
   if (!views.staff) return;
-  var W = staffEl.clientWidth || 600, lay = layout(W), lineH = 132;
+  var W = staffEl.clientWidth || 600, lay = layout(W), lineH = 112;
   var div = document.createElement('div'); div.className = 'vf'; staffEl.appendChild(div);
-  var ren = new VF.Renderer(div, VF.Renderer.Backends.SVG); ren.resize(W, lay.lines * lineH + 16);
+  var ren = new VF.Renderer(div, VF.Renderer.Backends.SVG); ren.resize(W, lay.lines * lineH + 4);
   var ctx = ren.getContext();
   for (var ln = 0; ln < lay.lines; ln++) {
-    var y = ln * lineH + 30, lineBars = Math.min(lay.per, L.bars - ln * lay.per);
+    var y = ln * lineH + 18, lineBars = Math.min(lay.per, L.bars - ln * lay.per);
     for (var bi = 0; bi < lineBars; bi++) {
       var bar = ln * lay.per + bi + 1, x0 = barX(bi, lay);
       var sx = bi === 0 ? 6 : x0, st = new VF.Stave(sx, y, x0 + lay.barW - sx);
@@ -715,12 +728,16 @@ function voiceReadout(v) {
     iv: core.length ? iv.map(function (x) { return fmtPulse(x); }).join('-') : '',
     except: except.join('; ') };
 }
+function ringKeyText() {
+  return 'Rings, outer to inner: ' + used.map(function (v) { return '<b>' + v.label + '</b>'; }).join(' · ') +
+    '. One revolution is ' + (L.bars === S.bars ? 'the whole ' + L.bars + '-bar loop' : 'bars ' + barLabel(1) + '–' + barLabel(L.bars)) + ', starting at 12 o\'clock.';
+}
 function drawCard() {
   var st = RF.STAGES.filter(function (s) { return s.n === L.stage; })[0];
   var firstOfStage = STEPS.filter(function (s) { return s.stage === L.stage; })[0] === L;
   var h = '';
   h += '<div class="stage">Stage ' + L.stage + ' · ' + (st ? st.title : '') + '</div>';
-  h += '<div class="title">' + L.n + '. ' + L.title + (L.origin ? ' <span style="font-size:15px;color:#a9a69b">(' + L.origin + ')</span>' : '') + '</div>';
+  h += '<div class="title">' + L.n + '. ' + L.title + (L.origin ? ' <span style="font-size:22px;color:#a9a69b">(' + L.origin + ')</span>' : '') + '</div>';
   h += '<div class="meta">' + L.meter[0] + '/' + L.meter[1] + ' · ' + L.bars + ' bars · pulse = 1/' + L.pulse + ' · ' + PPB + ' pulses per bar, grouped ' + L.group.join('+') + ' · DrumGenius: ' + L.catalog + '</div>';
   h += '<div class="steptext"><b style="font-weight:500;color:#f0e6b8">The step.</b> ' + L.step + '</div>';
   if (L.listen) h += '<div class="listen">' + L.listen + '</div>';
@@ -728,7 +745,7 @@ function drawCard() {
   if (L.ensemble) vline = 'Voices: <b style="font-weight:500;color:#e6e3d6">' + L.ensemble.name + '</b>' + (L.ensemble.note ? ' — ' + L.ensemble.note : '');
   else if (S.authentic) vline = 'Voices: DrumGenius\'s drum-kit adaptation. The authentic ensemble is one click away (Authentic).';
   else vline = 'Voices: ' + (S.kitNote || 'drum kit (DrumGenius) — no separate ensemble for this style yet.');
-  h += '<div class="listen" style="font-size:12px;color:#a9a69b">' + vline + '</div>';
+  h += '<div class="listen" style="font-size:17px;color:#a9a69b">' + vline + '</div>';
   h += '<table class="read"><tr><th>Voice</th><th>Pulses in a bar</th><th>Intervals</th><th>Other bars</th></tr>';
   used.forEach(function (v) {
     var r = voiceReadout(v);
@@ -736,15 +753,16 @@ function drawCard() {
   });
   h += '</table>';
   var fr = FIELD;
-  if (!(PPB === 12 || PPB === 6 || PPB === 16)) h += '<div class="listen" style="font-size:12px;color:#a9a69b">g(x): this loop has no 12-pulse cycle (' + PPB + ' pulses per bar), so no stroke takes a field colour.</div>';
-  else if (!fr.length) h += '<div class="listen" style="font-size:12px;color:#a9a69b">g(x): no voice puts five or more strokes of a 12-pulse cycle on the field\'s non-negative half, so every block stays grey.</div>';
+  if (!(PPB === 12 || PPB === 6 || PPB === 16)) h += '<div class="listen" style="font-size:17px;color:#a9a69b">g(x): this loop has no 12-pulse cycle (' + PPB + ' pulses per bar), so no stroke takes a field colour.</div>';
+  else if (!fr.length) h += '<div class="listen" style="font-size:17px;color:#a9a69b">g(x): no voice puts five or more strokes of a 12-pulse cycle on the field\'s non-negative half, so every block stays grey.</div>';
   else {
     var seen = {};
-    h += '<div class="listen" style="font-size:12px;color:#a9a69b">g(x) — coloured strokes: ' + fr.filter(function (f) { var k = f.v.id + f.names.join(); if (seen[k]) return false; seen[k] = 1; return true; })
+    h += '<div class="listen" style="font-size:17px;color:#a9a69b">g(x) — coloured strokes: ' + fr.filter(function (f) { var k = f.v.id + f.names.join(); if (seen[k]) return false; seen[k] = 1; return true; })
       .map(function (f) { return f.v.label + ' ' + f.names.map(function (n) { return '<span style="color:' + FCOL[n] + '">' + n + '</span>'; }).join(' '); }).join(' · ') + '</div>';
   }
   if (firstOfStage && st) h += '<div class="stageintro"><b style="font-weight:500;color:#cfcbbd">Stage ' + st.n + '.</b> ' + st.text + '</div>';
   if (stepIx === STEPS.length - 1 && STEPS.length < RF.TOTAL) h += '<div class="next-hint">Step ' + (L.n + 1) + ' arrives when this one is learned.</div>';
+  h += '<div class="ringkey" id="ringkey">' + ringKeyText() + '</div>';
   document.getElementById('card').innerHTML = h;
 }
 
@@ -774,10 +792,8 @@ function loadStep(i, keepState) {
   document.getElementById('stepnum').textContent = 'Step ' + L.n + ' of ' + RF.TOTAL;
   document.getElementById('prev').disabled = i === 0;
   document.getElementById('next').disabled = i >= STEPS.length - 1;
-  document.getElementById('ringkey').innerHTML = 'Rings, outer to inner: ' + used.map(function (v) { return '<b>' + v.label + '</b>'; }).join(' · ') +
-    '. One revolution is ' + (L.bars === S.bars ? 'the whole ' + L.bars + '-bar loop' : 'bars ' + barLabel(1) + '–' + barLabel(L.bars)) + ', starting at 12 o\'clock.';
   applyViews();
-  FIELD = computeField(); buildEvents(); prepCells(); drawCard(); drawGrid(); drawStaff(); sizeRing(); draw(-1);
+  FIELD = computeField(); buildEvents(); prepCells(); drawCard(); fitLayout(); drawStaff(); drawGrid(); sizeRing(); draw(-1);
   if (was) start(resumeTau);
 }
 
@@ -788,6 +804,16 @@ document.getElementById('next').onclick = function () { if (stepIx < STEPS.lengt
 document.getElementById('tempo').oninput = function () { setTempo(+this.value); };
 document.getElementById('vol').oninput = function () { if (master) master.gain.value = +this.value; };
 function setMode(m) { voiceMode = m; localStorage.setItem('rf.mode', m); loadStep(stepIx, true); }
+function fitLayout() {
+  var fit = window.innerWidth >= 960 && window.innerHeight >= 600, m = document.getElementById('main'), rb = document.getElementById('ringbox');
+  document.body.classList.toggle('fit', fit);
+  if (!fit) { m.style.height = ''; rb.style.width = rb.style.height = ''; return; }
+  var avail = window.innerHeight - document.querySelector('.header').offsetHeight - document.querySelector('.toolbar').offsetHeight;
+  var lowerOn = views.staff || views.grid, topH = Math.floor(lowerOn ? avail * 0.5 : avail);
+  m.style.height = topH + 'px';
+  var side = Math.max(160, topH - 22);
+  rb.style.width = rb.style.height = side + 'px';
+}
 function applyViews() {
   var m = document.getElementById('main');
   m.classList.toggle('noring', !views.ring);
@@ -800,7 +826,7 @@ function applyViews() {
 }
 function toggleView(k) {
   views[k] = !views[k]; localStorage.setItem('rf.views', JSON.stringify(views));
-  applyViews(); sizeRing(); drawGrid(); drawStaff(); draw(position());
+  applyViews(); fitLayout(); drawStaff(); drawGrid(); sizeRing(); draw(position());
 }
 document.getElementById('vRing').onclick = function () { toggleView('ring'); };
 document.getElementById('vStaff').onclick = function () { toggleView('staff'); };
@@ -826,7 +852,7 @@ document.addEventListener('keydown', function (e) {
   if (e.code === 'Space' && e.target.tagName !== 'INPUT') { e.preventDefault(); playing ? stop() : start(); }
 });
 var rt = null;
-window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { sizeRing(); drawGrid(); drawStaff(); draw(position()); }, 120); });
+window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { fitLayout(); drawStaff(); drawGrid(); sizeRing(); draw(position()); }, 120); });
 (function frame() {
   if (playing) {
     if (rampRun) { tempo = rampBpm(AC.currentTime - startTime); showTempo(); }
