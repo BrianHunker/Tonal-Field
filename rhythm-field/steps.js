@@ -105,6 +105,7 @@
       floor: { name: 'Hop polka, travelling forward', cycle: 8, travel: 0.9,
         steps: [[0, 'L', 'fwd', 'R', 'back', 0], [1, 'R', 'close', 'L', 'close', 0], [2, 'L', 'fwd', 'R', 'back', 0], [3, 'L', 'hop', 'R', 'hop', 0],
                 [4, 'R', 'fwd', 'L', 'back', 0], [5, 'L', 'close', 'R', 'close', 0], [6, 'R', 'fwd', 'L', 'back', 0], [7, 'R', 'hop', 'L', 'hop', 0]],
+        fw: { lead: ['B', 'B', 'B', 'B', 'B', 'B', 'B', 'B'], follow: ['B', 'B', 'B', 'B', 'B', 'B', 'B', 'B'] },
         say: ['1 · step', '& · close', '2 · step', '& · hop on the same foot: the next bar starts on the other foot', '1 · step', '& · close', '2 · step', '& · hop'] },
       kitNote: 'drum kit — the polka\'s dance-band setting is the kit itself, so there is no separate ensemble.',
       step: 'Kick and snare alternate on the eighths: the simplest two-level binary cycle.',
@@ -222,6 +223,7 @@
         // [pulse in the cycle (0 = beat 1 of the first bar), leader foot, leader step, follower foot, follower step, couple's total turn after it (degrees clockwise)]
         steps: [[0, 'R', 'fwd', 'L', 'back', 45], [1, 'L', 'side', 'R', 'side', 135], [2, 'R', 'close', 'L', 'close', 180],
                 [3, 'L', 'back', 'R', 'fwd', 225], [4, 'R', 'side', 'L', 'side', 315], [5, 'L', 'close', 'R', 'close', 360]],
+        fw: { lead: ['HT', 'T', 'TH', 'TH', 'T', 'TH'], follow: ['TH', 'T', 'TH', 'HT', 'T', 'TH'] },
         say: ['1 · leader R forward, follower L back · begin turning right', '2 · both side · 3/8 turned', '3 · close · half a turn done',
               '4 · leader L back, follower R forward', '5 · both side · 7/8 turned', '6 · close · one full turn in two bars'] },
       step: 'Three even beats: the first is low, the other two high. The cycle is now odd.',

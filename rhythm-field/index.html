@@ -118,6 +118,11 @@ body.fit .lower .paper { margin-bottom: 0; overflow: hidden; flex: none; }
 main.noguide { justify-items: center; }
 main.noguide #cardcol { display: none; }
 .ringbox { touch-action: none; }
+.flopts { position: absolute; top: 6px; left: 8px; right: 8px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font: 12px var(--font-mono, monospace); color: #77756c; }
+.flopts > span, #flturn > span { margin: 0 2px 0 6px; } .flopts > span:first-child { margin-left: 0; }
+.flopts button { padding: 2px 7px; font-size: 12px; background: #141416; color: #8a887f; border: 1px solid #333; border-radius: 4px; cursor: pointer; }
+.flopts button.on { color: #f0d890; border-color: #8a7a40; background: #241f10; }
+#flturn { display: inline-flex; gap: 4px; align-items: center; }
 .ringbox:fullscreen { width: 100vw !important; height: 100vh !important; border: none; border-radius: 0; aspect-ratio: auto; }
 .ringbox:-webkit-full-screen { width: 100vw !important; height: 100vh !important; border: none; border-radius: 0; }
 .ringbox.nolabels .ringhint { display: none; }
@@ -173,7 +178,11 @@ body.fit .paper h3 span { display: none; }
     <div class="ringbox" id="ringbox"><canvas id="ring"></canvas><div class="ringhint" id="ringhint"></div></div>
   </div>
   <div class="floorcol hidden" id="floorcol">
-    <div class="ringbox floorbox" id="floorbox"><canvas id="floor"></canvas><div class="ringhint" id="floorhint"></div></div>
+    <div class="ringbox floorbox" id="floorbox"><canvas id="floor"></canvas><div class="ringhint" id="floorhint"></div>
+      <div class="flopts"><span>I dance</span><button id="flMan">man</button><button id="flWoman">woman</button>
+        <button id="flPartner" title="Show your partner's mirrored steps (cool colours)">partner</button>
+        <button id="flTravel" title="Travel along the line of dance instead of dancing in place">travel</button>
+        <span id="flturn"><span>turn</span><button id="flT100" title="The figure's full turn">full</button><button id="flT75">¾</button><button id="flT50">½</button><button id="flT25">¼</button><button id="flT0" title="No turn">0</button></span></div></div>
   </div>
   <div id="cardcol">
     <div class="card" id="card"></div>
@@ -185,7 +194,7 @@ body.fit .paper h3 span { display: none; }
 </section>
 
 <script src="vendor/vexflow-bravura.js?v=4.2.5"></script>
-<script src="steps.js?v=14"></script>
+<script src="steps.js?v=15"></script>
 <script>
 (function () {
 'use strict';
@@ -786,41 +795,48 @@ function drawTunnel(pos) {
   drawMarkLegend(ctx, W, d);
 }
 /* ── FLOOR CHART ─────────────────────────────────────────────────────────────
-   The dancers' feet seen from above, in time with the loop. A step's figure (S.floor, in steps.js)
-   lists, for one cycle, when each weight change happens (in pulses), which foot each partner moves
-   and how (forward, back, side, close, or a hop in place), and the couple's total turn afterwards.
-   Each partner always has two feet on the floor: a step moves one of them and the other stays put,
-   so what you see is the actual stance at every moment. In a closed hold the partners face each
-   other, so the leader's toes point toward the follower's and vice versa; each stands a little to
-   the other's right, so one partner's stepping foot passes between the other's feet. The couple
-   travels along the line of dance (left to right) and the camera follows them.
-   Light prints: leader. Gold prints: follower. A ring marks the step on beat 1 of each bar. */
+   A pressure map of bare feet on the floor, seen from above, in time with the loop.
+   A step's figure (S.floor in steps.js) lists for one cycle when each weight change happens
+   (in pulses), which foot each partner moves and how (forward, back, side, close, hop), and the
+   couple's total turn afterwards. Each dancer always has two feet on the floor: a step moves one,
+   the other stays and swivels with the turn. Pressure follows the weight: the stepping foot takes
+   it over as the step lands while the other foot lets it go; heel-led steps light the heel first
+   and roll onto the ball, toe-led steps stay on the ball and toes, and a heel shows only while it
+   actually touches the floor. Forward (and the line of dance, when travelling) is up the screen;
+   the view never rotates, so when the dancers turn, the feet turn on a fixed floor.
+   Options (the strip on the panel): whose part you dance, show the partner, travel or dance in
+   place (default), and how much the couple turns per bar where the figure turns. */
 function phaseTotal() { if (!playing) return -1; var x = phaseAt(AC.currentTime); return x < 0 ? -1 : x; }
-var floorWho = 'lead';   // which dancer the floor chart shows: 'lead', 'follow' or 'both' (click the chart to switch)
-var FL = { stride: 0.17, side: 0.17, w: 0.075, d: 0.15, off: 0.07 };
-function flFrame(F, t) {   // couple centre and heading (radians, clockwise turn negative) at time t in pulses, between steps
-  var cyc = Math.floor(t / F.cycle), r = t - cyc * F.cycle, st = F.steps, turnPerCycle = st[st.length - 1][5];
-  var prevT = st[st.length - 1][0] - F.cycle, prevTurn = turnPerCycle - turnPerCycle, j;   // the last step of the previous cycle
-  prevTurn = st[st.length - 1][5] - turnPerCycle; var nextT = null, nextTurn = null;
-  for (j = 0; j < st.length; j++) { if (st[j][0] <= r + 1e-9) { prevT = st[j][0]; prevTurn = st[j][5]; } else { nextT = st[j][0]; nextTurn = st[j][5]; break; } }
-  if (nextT === null) { nextT = st[0][0] + F.cycle; nextTurn = st[0][5] + turnPerCycle; }
-  var u = (r - prevT) / (nextT - prevT), e = u * u * (3 - 2 * u);
-  var turn = cyc * turnPerCycle + prevTurn + (nextTurn - prevTurn) * e;
-  return { c: [(t / F.cycle) * F.travel, 0], h: -turn * Math.PI / 180 };
+var FLO = { me: 'lead', partner: false, travel: false, turn: 1 };   // turn: fraction of the figure's own turn
+try { var fo = JSON.parse(localStorage.getItem('rf.floor') || 'null'); if (fo) for (var kk in fo) FLO[kk] = fo[kk]; } catch (e) {}
+var FL = { stride: 0.17, side: 0.17, w: 0.075, d: 0.15, off: 0.07, foot: 0.25 };
+function flKey(F) { return (FLO.travel ? 'T' : 'P') + FLO.turn; }
+function flTurnAt(F, j) { return F.steps[j][5] * FLO.turn; }
+function flFrame(F, t) {   // couple centre and leader heading at time t (pulses); heading starts facing up the screen
+  var st = F.steps, n = st.length, cyc = Math.floor(t / F.cycle), r = t - cyc * F.cycle, per = flTurnAt(F, n - 1);
+  var prevT = st[n - 1][0] - F.cycle, prevTurn = flTurnAt(F, n - 1) - per, nextT = null, nextTurn = null;
+  for (var j = 0; j < n; j++) { if (st[j][0] <= r + 1e-9) { prevT = st[j][0]; prevTurn = flTurnAt(F, j); } else { nextT = st[j][0]; nextTurn = flTurnAt(F, j); break; } }
+  if (nextT === null) { nextT = st[0][0] + F.cycle; nextTurn = flTurnAt(F, 0) + per; }
+  var u = (r - prevT) / (nextT - prevT), e = u * u * (3 - 2 * u), turn = cyc * per + prevTurn + (nextTurn - prevTurn) * e;
+  return { c: [0, FLO.travel ? (t / F.cycle) * F.travel : 0], h: Math.PI / 2 - turn * Math.PI / 180 };
 }
-function flBody(fr, who) {
+function flBody(fr, who) {   // closed hold: face to face, each a little to the other's right
   var c = Math.cos(fr.h), s_ = Math.sin(fr.h), sg = who === 'lead' ? -1 : 1;
   return [fr.c[0] + sg * FL.d * c + FL.off * s_, fr.c[1] + sg * FL.d * s_ - FL.off * c];
 }
+function flFootwork(F, who, j, kind) {
+  if (F.fw && F.fw[who]) return F.fw[who][j];
+  return kind === 'fwd' ? 'HT' : kind === 'back' ? 'TH' : kind === 'side' ? 'T' : kind === 'close' ? 'TH' : 'B';
+}
 function flPlan(F) {   // simulate three cycles from feet together; keep the third as the steady pattern
-  if (F._plan) return F._plan;
+  var key = flKey(F); if (F._plan && F._planKey === key) return F._plan;
   var feet = {}, out = [];
   ['lead', 'follow'].forEach(function (who) {
     var fr = flFrame(F, 0), b = flBody(fr, who), h = who === 'lead' ? fr.h : fr.h + Math.PI, l = [-Math.sin(h), Math.cos(h)];
     feet[who] = { L: { x: b[0] + FL.w * l[0], y: b[1] + FL.w * l[1], h: h }, R: { x: b[0] - FL.w * l[0], y: b[1] - FL.w * l[1], h: h } };
   });
   for (var cyc = 0; cyc < 3; cyc++) F.steps.forEach(function (row, j) {
-    var t = cyc * F.cycle + row[0], fr = flFrame(F, t + 1e-6), rec = { t: t, j: j, prints: {} };
+    var t = cyc * F.cycle + row[0], fr = flFrame(F, t + 1e-6), rec = { t: t, j: j, mv: {} };
     ['lead', 'follow'].forEach(function (who, wi) {
       var foot = row[1 + 2 * wi], kind = row[2 + 2 * wi], other = foot === 'L' ? 'R' : 'L';
       var h = who === 'lead' ? fr.h : fr.h + Math.PI, f = [Math.cos(h), Math.sin(h)], l = [-f[1], f[0]], sg = foot === 'L' ? 1 : -1, b = flBody(fr, who), P;
@@ -830,59 +846,74 @@ function flPlan(F) {   // simulate three cycles from feet together; keep the thi
       else if (kind === 'close') { var o = feet[who][other]; P = { x: o.x + sg * 2 * FL.w * l[0], y: o.y + sg * 2 * FL.w * l[1] }; }
       if (P) { P.h = h; feet[who][foot] = P; }
       feet[who][other] = Object.assign({}, feet[who][other], { h: h });   // the standing foot swivels with the turn
-      rec.prints[who] = { foot: foot, kind: kind, at: P ? P : feet[who][other === 'L' ? 'R' : 'L'] };
+      rec.mv[who] = { foot: foot, kind: kind, fw: flFootwork(F, who, j, kind) };
       rec[who] = { L: Object.assign({}, feet[who].L), R: Object.assign({}, feet[who].R) };
     });
     if (cyc === 2) out.push(rec);
   });
-  F._plan = out; return out;
+  F._plan = out; F._planKey = key; return out;
 }
-function flStep(F, g) {   // the g-th step overall (any integer), placed by repeating the steady cycle
+function flStep(F, g) {   // the g-th step overall, placed by repeating the steady cycle
   var plan = flPlan(F), n = plan.length, cyc = Math.floor(g / n), j = g - cyc * n, rec = plan[j], dc = cyc - 2;
-  var shift = function (p) { return p ? { x: p.x + dc * F.travel, y: p.y, h: p.h } : p; };
-  return { t: rec.t + dc * F.cycle, j: j, lead: { L: shift(rec.lead.L), R: shift(rec.lead.R) }, follow: { L: shift(rec.follow.L), R: shift(rec.follow.R) },
-    prints: { lead: { foot: rec.prints.lead.foot, kind: rec.prints.lead.kind, at: shift(rec.prints.lead.at) }, follow: { foot: rec.prints.follow.foot, kind: rec.prints.follow.kind, at: shift(rec.prints.follow.at) } } };
+  var dy = FLO.travel ? dc * F.travel : 0, sh = function (p) { return { x: p.x, y: p.y + dy, h: p.h }; };
+  return { t: rec.t + dc * F.cycle, j: j, mv: rec.mv, lead: { L: sh(rec.lead.L), R: sh(rec.lead.R) }, follow: { L: sh(rec.follow.L), R: sh(rec.follow.R) } };
 }
-function drawFoot(ctx, X, Y, ang, foot, sc, fill, alpha, ringed, outline, d) {
-  /* a dance-shoe print, toe forward: the sole (ball and toe, pointed toward the big toe) and a separate heel.
-     Drawn for a right foot; the left is its mirror image. */
-  var Lm = 0.25 * sc;   // shoe length in pixels
-  ctx.save(); ctx.translate(X, Y); ctx.rotate(ang); if (foot === 'L') ctx.scale(1, -1); ctx.scale(Lm, Lm);
-  ctx.globalAlpha = alpha; ctx.lineJoin = 'round';
-  var sole = new Path2D();
-  sole.moveTo(-0.06, -0.115);
-  sole.bezierCurveTo(0.08, -0.15, 0.24, -0.185, 0.36, -0.15);   // inner edge out to the ball
-  sole.bezierCurveTo(0.47, -0.115, 0.52, -0.06, 0.505, 0.0);     // the toe, pointed on the big-toe side
-  sole.bezierCurveTo(0.49, 0.07, 0.43, 0.13, 0.33, 0.155);       // round the little toes
-  sole.bezierCurveTo(0.2, 0.18, 0.06, 0.15, -0.06, 0.115);       // outer edge back to the waist
-  sole.bezierCurveTo(-0.03, 0.04, -0.03, -0.04, -0.06, -0.115);  // the waist
-  var heel = new Path2D();
-  heel.moveTo(-0.2, -0.095);
-  heel.bezierCurveTo(-0.32, -0.11, -0.47, -0.1, -0.49, 0.0);
-  heel.bezierCurveTo(-0.47, 0.1, -0.32, 0.11, -0.2, 0.095);
-  heel.bezierCurveTo(-0.17, 0.03, -0.17, -0.03, -0.2, -0.095);
-  ctx.lineWidth = 1.4 * d / Lm;
-  if (outline) { ctx.setLineDash([3 * d / Lm, 3 * d / Lm]); ctx.strokeStyle = fill; ctx.stroke(sole); ctx.stroke(heel); ctx.setLineDash([]); }
-  else {
-    var gr = ctx.createLinearGradient(-0.5, 0, 0.5, 0); gr.addColorStop(0, fill); gr.addColorStop(1, fill);
-    ctx.fillStyle = fill; ctx.fill(sole); ctx.fill(heel);
-    ctx.globalAlpha = alpha * 0.35; ctx.strokeStyle = '#000'; ctx.stroke(sole); ctx.stroke(heel);   // a fine dark edge so overlapping prints stay legible
-    ctx.globalAlpha = alpha;
+/* where the pressure sits on a bare foot (right foot; the left is its mirror). Units: foot lengths,
+   x toward the toes, y toward the outside of the foot. [x, y, radius, zone] */
+var SOLE = [[-0.36, 0.0, 0.13, 'heel'], [-0.07, 0.11, 0.085, 'mid'], [0.18, -0.085, 0.13, 'ball'], [0.14, 0.09, 0.11, 'ball'],
+  [0.43, -0.11, 0.075, 'toe'], [0.445, -0.02, 0.045, 'toe'], [0.415, 0.045, 0.042, 'toe'], [0.37, 0.097, 0.038, 'toe'], [0.31, 0.14, 0.034, 'toe']];
+function heat(I, cool) {   // pressure → colour: a dark-to-bright heat scale (warm for you, cool for the partner)
+  I = Math.max(0, Math.min(1, I));
+  var stops = cool ? [[0, [20, 30, 60]], [0.35, [40, 90, 200]], [0.7, [60, 190, 230]], [1, [210, 250, 255]]]
+                   : [[0, [60, 10, 10]], [0.35, [200, 40, 20]], [0.7, [250, 150, 30]], [1, [255, 245, 190]]];
+  for (var i = 1; i < stops.length; i++) if (I <= stops[i][0]) {
+    var a = stops[i - 1], b = stops[i], u = (I - a[0]) / (b[0] - a[0]);
+    return [0, 1, 2].map(function (k) { return Math.round(a[1][k] + (b[1][k] - a[1][k]) * u); });
   }
-  if (ringed) { ctx.beginPath(); ctx.ellipse(0, 0, 0.66, 0.3, 0, 0, 7); ctx.strokeStyle = fill; ctx.lineWidth = 1.5 * d / Lm; ctx.stroke(); }
+  return stops[stops.length - 1][1];
+}
+function drawPressure(ctx, X, Y, ang, foot, sc, P, cool, d) {   // P: {heel, ball, toe} in 0..1
+  var Lm = FL.foot * sc, mir = foot === 'L' ? -1 : 1;
+  ctx.save(); ctx.translate(X, Y); ctx.rotate(ang); ctx.globalCompositeOperation = 'lighter';
+  SOLE.forEach(function (z) {
+    var I = z[3] === 'heel' ? P.heel : z[3] === 'mid' ? Math.min(P.heel, P.ball) * 0.5 + P.ball * 0.15 : z[3] === 'ball' ? P.ball : P.toe;
+    if (I < 0.02) return;
+    var x = z[0] * Lm, y = z[1] * Lm * mir, r = z[2] * Lm * (0.85 + 0.35 * I), c = heat(I, cool);
+    var g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(' + c + ',' + (0.95 * Math.min(1, I * 1.4)) + ')'); g.addColorStop(0.55, 'rgba(' + c + ',' + (0.55 * I) + ')'); g.addColorStop(1, 'rgba(' + c + ',0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  });
   ctx.restore();
-  // the foot's letter, upright, on the ball of the foot
-  var bx = X + Math.cos(ang) * 0.23 * Lm, by = Y + Math.sin(ang) * 0.23 * Lm;
-  ctx.save(); ctx.globalAlpha = Math.min(1, alpha * 1.3); ctx.fillStyle = outline ? fill : '#151515';
-  ctx.font = '600 ' + Math.max(9 * d, 0.13 * Lm) + 'px IBM Plex Sans, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(foot, bx, by); ctx.restore();
+}
+function ghostFoot(ctx, X, Y, ang, foot, sc, col, a, d) {   // where the next step will land: toe and ball dots
+  var Lm = FL.foot * sc, mir = foot === 'L' ? -1 : 1;
+  ctx.save(); ctx.translate(X, Y); ctx.rotate(ang); ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = 1 * d;
+  SOLE.forEach(function (z) { if (z[3] === 'mid') return; ctx.beginPath(); ctx.arc(z[0] * Lm, z[1] * Lm * mir, z[2] * Lm * 0.8, 0, 7); ctx.stroke(); });
+  ctx.restore();
+}
+function smoo(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
+function footPressure(F, who, ft, g, tNow) {   // weight and heel/ball/toe split for one foot at tNow
+  var cur = flStep(F, g), nx = flStep(F, g + 1), prv = flStep(F, g - 1), span = nx.t - cur.t, s = (tNow - cur.t) / span;
+  var mv = cur.mv[who], tr = Math.min(0.45, 0.6 * span) / span, w;
+  var lastOn = function (k) { for (var q = k; q > k - 8; q--) { var m = flStep(F, q).mv[who]; if (m.kind !== 'hop' && m.foot === ft) return flStep(F, q); } return null; };
+  if (mv.kind === 'hop') { w = mv.foot === ft ? 1 - 0.85 * Math.sin(Math.PI * smoo(s / 0.6)) * (s < 0.6 ? 1 : 0) : 0; }
+  else w = mv.foot === ft ? smoo(s / tr) : 1 - smoo(s / tr);
+  // which landing put this foot down, and with what footwork
+  var land = lastOn(g), fw = land ? land.mv[who].fw : 'F', since = land ? (tNow - land.t) / Math.max(1e-6, flStep(F, g + 1).t - land.t) : 1;
+  var heel = fw === 'HT' ? 1 - 0.6 * smoo(since / 0.5) : fw === 'TH' ? 0.6 * smoo((since - 0.35) / 0.4) : fw === 'F' ? 0.55 : 0;
+  var ball = fw === 'HT' ? 0.35 + 0.65 * smoo(since / 0.4) : 1;
+  var leaving = mv.kind !== 'hop' && mv.foot !== ft;   // the weight is leaving this foot: heel lifts first, toes last
+  if (leaving) heel *= 1 - smoo(s / (tr * 0.6));
+  var rest = mv.kind === 'hop' ? 0 : 0.2 * (1 - w);   // an unweighted foot still rests lightly on the ball and toes
+  return { heel: w * heel, ball: Math.max(rest, w * ball), toe: Math.max(rest, w * (0.55 + 0.45 * ball) * (leaving ? 1 : 0.9)) };
 }
 function drawFloor() {
   if (!views.floor || !S) return;
-  var stepNum = function (p, j, a, who) { ctx.globalAlpha = a; ctx.fillStyle = col[who]; ctx.font = Math.max(10 * d, 0.06 * sc) + 'px IBM Plex Mono, monospace';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; var hh = p.h + Math.PI / 2; ctx.fillText(String(j + 1), toX(p.x + 0.1 * Math.cos(hh)), toY(p.y + 0.1 * Math.sin(hh))); ctx.globalAlpha = 1; };
   var ctx = fctx, W = floorCv.width, H = floorCv.height, d = window.devicePixelRatio || 1, hint = document.getElementById('floorhint');
-  ctx.clearRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.fillStyle = '#07070a'; ctx.fillRect(0, 0, W, H);
   var F = S.floor;
+  document.getElementById('flturn').classList.toggle('hidden', !F || !F.steps[F.steps.length - 1][5]);
   if (!F) {
     ctx.fillStyle = '#77756c'; ctx.font = Math.min(16 * d, W * 0.035) + 'px IBM Plex Sans, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     var words = (S.floorNote || 'No floor chart for this dance yet').split(' '), lines = [''], maxW = W * 0.8;
@@ -891,60 +922,62 @@ function drawFloor() {
   }
   var P = phaseTotal(), tNow = P < 0 ? 0 : P * N, plan = flPlan(F), n = plan.length;
   var g = Math.floor(tNow / F.cycle) * n - 1; while (flStep(F, g + 1).t <= tNow + 1e-9) g++; while (flStep(F, g).t > tNow + 1e-9) g--;
-  var fr = flFrame(F, tNow), who_ = floorWho === 'both' ? ['follow', 'lead'] : [floorWho];
-  var curS = flStep(F, g), nxS = flStep(F, g + 1), uu = Math.max(0, Math.min(1, (tNow - curS.t) / (nxS.t - curS.t))), ee = uu * uu * (3 - 2 * uu);
-  var mid = function (rec, who) { return [(rec[who].L.x + rec[who].R.x) / 2, (rec[who].L.y + rec[who].R.y) / 2]; };
-  var bodyNow = {}; ['lead', 'follow'].forEach(function (w) { var a = mid(curS, w), b = mid(nxS, w); bodyNow[w] = [a[0] + (b[0] - a[0]) * ee, a[1] + (b[1] - a[1]) * ee]; });
-  var cx = 0, cy = 0; who_.forEach(function (w) { cx += bodyNow[w][0] / who_.length; cy += bodyNow[w][1] / who_.length; });   // the camera follows the dancer(s) shown
-  var sc = Math.min(W, H) / 1.9;   // pixels per metre
-  var toX = function (x) { return W / 2 + (x - cx) * sc; }, toY = function (y) { return H / 2 - (y - cy) * sc; };
-  ctx.strokeStyle = '#1f1e1c'; ctx.lineWidth = 1 * d;
-  for (var gy = Math.floor((cy - 1.2) / 0.12) * 0.12; gy < cy + 1.2; gy += 0.12) { ctx.beginPath(); ctx.moveTo(0, toY(gy)); ctx.lineTo(W, toY(gy)); ctx.stroke(); }
-  for (var gx = Math.floor((cx - 1.4) / 0.6) * 0.6; gx < cx + 1.4; gx += 0.6) { ctx.beginPath(); ctx.moveTo(toX(gx), 0); ctx.lineTo(toX(gx), H); ctx.stroke(); }
-  ctx.setLineDash([4 * d, 6 * d]); ctx.strokeStyle = '#3a3935'; ctx.beginPath(); ctx.moveTo(0, toY(0)); ctx.lineTo(W, toY(0)); ctx.stroke(); ctx.setLineDash([]);
-  if (!labelsOff) {
-    ctx.fillStyle = '#6f6d66'; ctx.font = Math.min(13 * d, W * 0.028) + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.fillText('wall ↑', 10 * d, 10 * d); ctx.fillText('line of dance →', 10 * d, 26 * d);
-    ctx.textAlign = 'right'; ctx.fillText(F.name, W - 10 * d, 10 * d); ctx.fillText((floorWho === 'lead' ? 'leader' : floorWho === 'follow' ? 'follower' : 'both (light: leader · gold: follower)') + ' · click to switch', W - 10 * d, 26 * d);
-  }
-  var col = { lead: '#dcd8c8', follow: '#c9a35e' }, beat1 = function (t) { return ((Math.round(t) % PPB) + PPB) % PPB === 0; };
-  // trail: where the last few steps landed
+  var fr = flFrame(F, tNow), cx = fr.c[0], cy = fr.c[1], sc = Math.min(W, H) / 1.15;
+  var toX = function (x) { return W / 2 + (x - cx) * sc; }, toY = function (y) { return H / 2 + 0.06 * H - (y - cy) * sc; };
+  // the mat: a faint grid that slides by when travelling
+  ctx.strokeStyle = '#141418'; ctx.lineWidth = 1 * d;
+  for (var gy = Math.floor((cy - 1) / 0.1) * 0.1; gy < cy + 1; gy += 0.1) { ctx.beginPath(); ctx.moveTo(0, toY(gy)); ctx.lineTo(W, toY(gy)); ctx.stroke(); }
+  for (var gx = -1; gx <= 1; gx += 0.1) { ctx.beginPath(); ctx.moveTo(toX(gx), 0); ctx.lineTo(toX(gx), H); ctx.stroke(); }
+  var who_ = [FLO.me]; if (FLO.partner) who_.unshift(FLO.me === 'lead' ? 'follow' : 'lead');
+  var cool = function (w) { return w !== FLO.me; };
+  // afterglow: the last few landings, cooling
   for (var k = g - 4; k < g; k++) {
-    var stp = flStep(F, k), age = g - k;
-    who_.forEach(function (who) { var pr = stp.prints[who]; if (pr.kind === 'hop' || !pr.at) return;
-      drawFoot(ctx, toX(pr.at.x), toY(pr.at.y), -pr.at.h, pr.foot, sc, col[who], Math.max(0.1, 0.42 - age * 0.08), beat1(stp.t), false, d);
-      stepNum(pr.at, stp.j, Math.max(0.15, 0.5 - age * 0.1), who); });
+    var stp = flStep(F, k), age = g - k + (tNow - flStep(F, g).t) / Math.max(1e-6, flStep(F, g + 1).t - flStep(F, g).t);
+    who_.forEach(function (w) { var m = stp.mv[w]; if (m.kind === 'hop') return; var p = stp[w][m.foot], I = Math.max(0, 0.2 - age * 0.05);
+      if (I > 0.02) drawPressure(ctx, toX(p.x), toY(p.y), -p.h, m.foot, sc, { heel: m.fw === 'HT' || m.fw === 'TH' ? I * 0.6 : 0, ball: I, toe: I * 0.8 }, cool(w), d); });
   }
-  // next step: outlines
+  // the next landing, as a faint outline of where toes and ball will go
   var nx = flStep(F, g + 1);
-  who_.forEach(function (who) { var pr = nx.prints[who]; if (pr.kind === 'hop' || !pr.at) return;
-    drawFoot(ctx, toX(pr.at.x), toY(pr.at.y), -pr.at.h, pr.foot, sc, col[who], 0.45, false, true, d); stepNum(pr.at, nx.j, 0.45, who); });
-  // the stance now: both feet of both partners
+  who_.forEach(function (w) { var m = nx.mv[w]; if (m.kind === 'hop') return; var p = nx[w][m.foot];
+    ghostFoot(ctx, toX(p.x), toY(p.y), -p.h, m.foot, sc, cool(w) ? '#5a9ad8' : '#d88a5a', 0.35, d); });
+  // the feet now, as pressure
   var cur = flStep(F, g);
-  who_.forEach(function (who) {
-    ['L', 'R'].forEach(function (ft) { var p = cur[who][ft], moved = cur.prints[who].foot === ft && cur.prints[who].kind !== 'hop';
-      drawFoot(ctx, toX(p.x), toY(p.y), -p.h, ft, sc, col[who], moved ? 1 : 0.32, moved && beat1(cur.t), false, d);
-      if (moved) stepNum(p, cur.j, 1, who); });
-    if (cur.prints[who].kind === 'hop') { var hp = cur[who][cur.prints[who].foot]; ctx.globalAlpha = 1; ctx.fillStyle = col[who];
-      ctx.font = Math.max(10 * d, 0.06 * sc) + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'center'; ctx.fillText('hop', toX(hp.x), toY(hp.y) - 0.09 * sc); }
-  });
-  // shoulders and facing
-  who_.forEach(function (who) {
-    var b = bodyNow[who], fh = who === 'lead' ? fr.h : fr.h + Math.PI;
-    ctx.save(); ctx.translate(toX(b[0]), toY(b[1])); ctx.rotate(-fh); ctx.globalAlpha = 0.28;
-    ctx.beginPath(); ctx.ellipse(0, 0, 0.08 * sc, 0.2 * sc, 0, 0, 7); ctx.strokeStyle = col[who]; ctx.lineWidth = 2 * d; ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0.08 * sc, 0); ctx.lineTo(0.14 * sc, 0); ctx.stroke(); ctx.restore();
-  });
-  if (F.steps[F.steps.length - 1][5]) {   // a turning figure: show which way
-    ctx.globalAlpha = 0.45; ctx.strokeStyle = '#8a887f'; ctx.lineWidth = 1.5 * d; var rr = 0.46 * sc, X0 = toX(cx), Y0 = toY(cy), cw = F.steps[F.steps.length - 1][5] > 0;
-    var a0 = -Math.PI * 0.85, a1 = -Math.PI * 0.15; ctx.beginPath(); ctx.arc(X0, Y0, rr, a0, a1); ctx.stroke();
-    var ae = cw ? a1 : a0, tip = [X0 + rr * Math.cos(ae), Y0 + rr * Math.sin(ae)], dir = cw ? 1 : -1;
-    ctx.beginPath(); ctx.moveTo(tip[0], tip[1]); ctx.lineTo(tip[0] - dir * 9 * d, tip[1] - 5 * d); ctx.moveTo(tip[0], tip[1]); ctx.lineTo(tip[0] + dir * 1 * d, tip[1] - 10 * d); ctx.stroke();
+  who_.forEach(function (w) { ['L', 'R'].forEach(function (ft) { var p = cur[w][ft]; drawPressure(ctx, toX(p.x), toY(p.y), -p.h, ft, sc, footPressure(F, w, ft, g, tNow), cool(w), d); }); });
+  ctx.globalCompositeOperation = 'source-over';
+  // labels: L and R beside your own feet, the facing chevron, the turn arrow
+  if (!labelsOff) {
+    ctx.fillStyle = '#6f6d66'; ctx.font = Math.min(12 * d, W * 0.026) + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ['L', 'R'].forEach(function (ft) { var p = cur[FLO.me][ft], side = ft === 'L' ? 1 : -1, hh = p.h + side * Math.PI / 2;
+      ctx.fillText(ft, toX(p.x + 0.13 * Math.cos(hh)), toY(p.y + 0.13 * Math.sin(hh))); });
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText((FLO.travel ? 'line of dance ↑' : 'in place') + ' · ' + F.name, 10 * d, 36 * d);
   }
-  ctx.globalAlpha = 1;
+  var mid = [(cur[FLO.me].L.x + cur[FLO.me].R.x) / 2, (cur[FLO.me].L.y + cur[FLO.me].R.y) / 2], fh = FLO.me === 'lead' ? fr.h : fr.h + Math.PI;
+  ctx.save(); ctx.translate(toX(mid[0]), toY(mid[1])); ctx.rotate(-fh); ctx.strokeStyle = 'rgba(230,220,200,0.3)'; ctx.lineWidth = 1.5 * d;
+  ctx.beginPath(); ctx.moveTo(0.24 * sc, -0.035 * sc); ctx.lineTo(0.28 * sc, 0); ctx.lineTo(0.24 * sc, 0.035 * sc); ctx.stroke(); ctx.restore();
+  var totalTurn = flTurnAt(F, F.steps.length - 1);
+  if (totalTurn) {
+    ctx.globalAlpha = 0.4; ctx.strokeStyle = '#8a887f'; ctx.lineWidth = 1.5 * d; var rr = 0.5 * sc, X0 = toX(cx), Y0 = toY(cy), a0 = -Math.PI * 0.8, a1 = -Math.PI * 0.2;
+    ctx.beginPath(); ctx.arc(X0, Y0, rr, a0, a1); ctx.stroke(); var tip = [X0 + rr * Math.cos(a1), Y0 + rr * Math.sin(a1)];
+    ctx.beginPath(); ctx.moveTo(tip[0], tip[1]); ctx.lineTo(tip[0] - 9 * d, tip[1] - 5 * d); ctx.moveTo(tip[0], tip[1]); ctx.lineTo(tip[0] + 1 * d, tip[1] - 10 * d); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
   hint.textContent = labelsOff ? '' : (P < 0 ? 'press play · ' : '') + (F.say ? F.say[cur.j] : '');
 }
-floorCv.addEventListener('click', function () { floorWho = floorWho === 'lead' ? 'follow' : floorWho === 'follow' ? 'both' : 'lead'; drawFloor(); });
+function floorOpts() {
+  var set = function (id, on) { document.getElementById(id).classList.toggle('on', on); };
+  set('flMan', FLO.me === 'lead'); set('flWoman', FLO.me === 'follow'); set('flPartner', FLO.partner); set('flTravel', FLO.travel);
+  [1, 0.75, 0.5, 0.25, 0].forEach(function (v) { set('flT' + Math.round(v * 100), FLO.turn === v); });
+  try { localStorage.setItem('rf.floor', JSON.stringify(FLO)); } catch (e) {}
+  drawFloor();
+}
+['flMan', 'flWoman', 'flPartner', 'flTravel'].forEach(function (id) {
+  document.getElementById(id).onclick = function () {
+    if (id === 'flMan') FLO.me = 'lead'; else if (id === 'flWoman') FLO.me = 'follow'; else if (id === 'flPartner') FLO.partner = !FLO.partner; else FLO.travel = !FLO.travel;
+    floorOpts();
+  };
+});
+[1, 0.75, 0.5, 0.25, 0].forEach(function (v) { document.getElementById('flT' + Math.round(v * 100)).onclick = function () { FLO.turn = v; floorOpts(); }; });
+floorOpts();
 (function orbit() {
   var drag = null, pts = {};
   function redraw() { if (!playing) drawRing(-1); }
