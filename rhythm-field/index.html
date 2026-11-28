@@ -52,7 +52,7 @@ input[type=range] { width: 90px; accent-color: var(--gold); }
 .stepnum { font-family: var(--font-mono); font-size: 12px; color: var(--ink); min-width: 8em; text-align: center; }
 #play { min-width: 74px; }
 
-main { display: grid; padding-bottom: 4px !important; grid-template-columns: minmax(300px, 560px) minmax(360px, 1fr); gap: 18px; padding: 18px 22px; align-items: start; }
+main { display: grid; padding-bottom: 4px !important; grid-template-columns: 1fr 1fr; gap: 18px; padding: 18px 22px; align-items: stretch; }
 @media (max-width: 960px){ main { grid-template-columns: 1fr; padding: 12px 16px; } }
 
 .ringbox { position: relative; width: 100%; aspect-ratio: 1; background: #000; border: 1px solid #2e2e2e; border-radius: 6px; }
@@ -91,7 +91,10 @@ input[type=number] { font: inherit; font-family: var(--font-mono); font-size: 12
 button.view { padding: 5px 9px; }
 main.noring { grid-template-columns: 1fr; }
 main.noring .ringcol { display: none; }
-main.ringonly { grid-template-columns: minmax(320px, 820px) minmax(300px, 1fr); }
+main.ringonly { grid-template-columns: 1fr 1fr; }
+#cardcol { display: flex; flex-direction: column; min-height: 0; }
+#cardcol .card { flex: 1 1 0; min-height: 0; overflow-y: auto; margin-bottom: 0; }
+@media (max-width: 960px){ #cardcol .card { flex: none; overflow: visible; } }
 .hidden { display: none !important; }
 </style>
 </head>
@@ -135,7 +138,7 @@ main.ringonly { grid-template-columns: minmax(320px, 820px) minmax(300px, 1fr); 
     <div class="ringbox" id="ringbox"><canvas id="ring"></canvas></div>
     <div class="ringkey" id="ringkey"></div>
   </div>
-  <div>
+  <div id="cardcol">
     <div class="card" id="card"></div>
   </div>
 </main>
