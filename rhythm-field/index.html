@@ -118,6 +118,9 @@ body.fit .lower .paper { margin-bottom: 0; overflow: hidden; flex: none; }
 main.noguide { grid-template-columns: 1fr !important; justify-items: center; }
 main.noguide #cardcol { display: none; }
 .ringbox { touch-action: none; }
+.ringbox:fullscreen { width: 100vw !important; height: 100vh !important; border: none; border-radius: 0; aspect-ratio: auto; }
+.ringbox:-webkit-full-screen { width: 100vw !important; height: 100vh !important; border: none; border-radius: 0; }
+.ringbox.nolabels .ringhint { display: none; }
 body.fit .paper { padding-top: 4px; }
 body.fit .paper h3 { position: absolute; left: 14px; top: 6px; font-size: 11px; z-index: 2; pointer-events: none; }
 body.fit .paper h3 span { display: none; }
@@ -457,8 +460,24 @@ function draw(pos) {
   drawRing(pos); moveGridHead(pos); moveStaffHead(pos);
 }
 function currentBar(pos) { return pos >= 0 ? Math.min(L.bars - 1, Math.floor(pos * L.bars + 1e-9)) : 0; }
+/* FULL SCREEN: double-click the circle. Space plays and stops, Esc leaves, and in full screen
+   T hides or shows every label so only the rhythm is left. */
+var labelsOff = false, _fillText = CanvasRenderingContext2D.prototype.fillText;
+function isFull() { return (document.fullscreenElement || document.webkitFullscreenElement) === ringboxEl; }
+var ringboxEl = document.getElementById('ringbox');
+ringboxEl.addEventListener('dblclick', function () {
+  if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  else (ringboxEl.requestFullscreen || ringboxEl.webkitRequestFullscreen).call(ringboxEl);
+});
+function onFull() {
+  if (!isFull()) { labelsOff = false; ringboxEl.classList.remove('nolabels'); }
+  setTimeout(function () { sizeRing(); drawRing(position()); }, 60);
+}
+document.addEventListener('fullscreenchange', onFull); document.addEventListener('webkitfullscreenchange', onFull);
+function toggleLabels() { labelsOff = !labelsOff; ringboxEl.classList.toggle('nolabels', labelsOff); drawRing(position()); }
 function drawRing(pos) {
   if (!views.ring) return;
+  rctx.fillText = labelsOff ? function () {} : _fillText;
   if (ringMode.spiral) { drawTorus(pos); return; }
   document.getElementById('ringhint').textContent = '';
   var W = ring.width, H = ring.height, ctx = rctx;
@@ -576,7 +595,7 @@ function drawTorus(pos) {
   if (!L) return;
   if (ringMode.lock) { drawTunnel(pos); return; }
   view = cam;
-  document.getElementById('ringhint').textContent = 'drag to orbit · scroll to zoom · double-click to reset';
+  document.getElementById('ringhint').textContent = 'drag to orbit · scroll to zoom · R resets the view · double-click for full screen';
   var Rm = 1, rMax = 0.36, rMin = used.length > 1 ? 0.14 : 0.36, n = used.length;
   var rad = used.map(function (v, i) { return n > 1 ? rMax - (rMax - rMin) * i / (n - 1) : rMax; });
   var cb = currentBar(pos), dur = loopSeconds(), glow = 0.22 / dur;
@@ -685,6 +704,7 @@ function drawMark(ctx, mk, x, y, r, col, d) {
   }
 }
 function drawMarkLegend(ctx, W, d) {
+  if (labelsOff) return;
   var fs = Math.min(13 * d, W * 0.026), lh = fs * 1.5, y = 10 * d + fs * 0.5;
   ctx.globalAlpha = 1; ctx.font = fs + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
   used.forEach(function (v) {
@@ -697,7 +717,7 @@ function drawTunnel(pos) {
   var W = ring.width, H = ring.height, ctx = rctx, d = window.devicePixelRatio || 1;
   ctx.clearRect(0, 0, W, H);
   if (!L) return;
-  document.getElementById('ringhint').textContent = 'riding the spiral · scroll to see more or fewer bars ahead · double-click to reset';
+  document.getElementById('ringhint').textContent = 'riding the spiral · scroll for more or fewer bars ahead · R resets · double-click for full screen';
   var p = pos >= 0 ? pos : 0, B = L.bars, nowB = p * B, n = used.length;
   var cx = W / 2, cy = H / 2 + 6 * d, Rn = Math.min(W, H) * 0.40;
   var rf = used.map(function (v, i) { return n > 1 ? 1 - 0.6 * i / (n - 1) : 1; });
@@ -780,7 +800,7 @@ function drawTunnel(pos) {
   function up(e) { delete pts[e.pointerId]; }
   ring.addEventListener('pointerup', up); ring.addEventListener('pointercancel', up);
   ring.addEventListener('wheel', function (e) { if (!ringMode.spiral) return; e.preventDefault(); if (ringMode.lock) tunnel.ahead = Math.max(0.5, Math.min(8, tunnel.ahead * Math.exp(e.deltaY * 0.0015))); else cam.zoom = Math.max(0.4, Math.min(4, cam.zoom * Math.exp(-e.deltaY * 0.0015))); redraw(); }, { passive: false });
-  ring.addEventListener('dblclick', function () { if (!ringMode.spiral) return; if (ringMode.lock) tunnel.ahead = 2; else camReset(); redraw(); });
+  window.resetRingView = function () { if (ringMode.lock) tunnel.ahead = 2; else camReset(); redraw(); };
 })();
 
 /* ── SHARED LAYOUT: the pulseblock and the staff use the same bar geometry ───────
@@ -1166,7 +1186,9 @@ document.getElementById('modeKit').onclick = function () { setMode('kit'); };
 document.getElementById('countin').onclick = function () { countIn = !countIn; this.classList.toggle('on', countIn); };
 document.addEventListener('keydown', function (e) {
   if (e.code === 'Space' && e.target.tagName !== 'INPUT') { e.preventDefault(); playing ? stop() : start(); }
-  if (e.code === 'KeyT' && e.target.tagName !== 'INPUT' && !e.metaKey && !e.ctrlKey) tap();
+  if (e.code === 'KeyT' && e.target.tagName !== 'INPUT' && !e.metaKey && !e.ctrlKey) { if (isFull()) toggleLabels(); else tap(); }
+  if (e.code === 'Escape' && isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  if (e.code === 'KeyR' && e.target.tagName !== 'INPUT' && !e.metaKey && !e.ctrlKey && ringMode.spiral) resetRingView();
 });
 /* TAP TEMPO: the mean interval of the last taps (up to 8) sets the quarter-note tempo.
    A pause of more than 2 seconds starts a new count. */
