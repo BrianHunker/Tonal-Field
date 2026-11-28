@@ -150,6 +150,60 @@ var VOICES = [
 ];
 var VBY = {}; VOICES.forEach(function (v, i) { v.order = i; VBY[v.id] = v; });
 
+/* ── THE FIELD IN TIME ──────────────────────────────────────────────────────────
+   g(x) = (7/12)cos 5x + (5/12)cos 7x, sampled at the 12 positions of one cycle.
+   A voice's strokes inside one 12-pulse cycle are "in the field" when some rotation puts
+   every one of them on the closed half where g ≥ 0, and there are at least five of them
+   (the pentatonic core, N−1 at N = 6). The rotation chosen keeps the strokes farthest from
+   the waterline (largest smallest g); each stroke then takes its function's colour.
+   16-pulse bars are read through the triplet→16th correspondence (triplet 1,2,3 → 16th 1,3,4);
+   a stroke on a bar's 2nd 16th of a beat has no triplet source, so that cycle stays grey.  */
+var FN = ['Re', '~La', 'Mi', 'Fa', '~Do', 'Sol', '~Re', 'La', '~Mi', 'Ti', 'Do', '~Sol'];   // semitones above Re
+var FCOL = { 'Do': '#22BB22', '~Do': '#005500', 'Re': '#FF8800', '~Re': '#AA5500', 'Mi': '#2255FF', '~Mi': '#001188',
+  'Fa': '#FFD700', 'Sol': '#EE0000', '~Sol': '#880000', 'La': '#732699', '~La': '#4B0082', 'Ti': '#FF00FF' };
+function gAt(k) { var x = k * Math.PI / 6; return 7 / 12 * Math.cos(5 * x) + 5 / 12 * Math.cos(7 * x); }
+var fieldMap = {};   // 'voice|bar|pulse' → function name
+function orientCycle(S) {   // S: positions 0..11 → index of Re, or -1
+  if (S.length < 5) return -1;
+  var best = -1, bestMin = -1;
+  for (var re = 0; re < 12; re++) {
+    var m = Infinity; S.forEach(function (p) { m = Math.min(m, gAt(((p - re) % 12 + 12) % 12)); });
+    if (m > -1e-9 && m > bestMin + 1e-9) { bestMin = m; best = re; }
+  }
+  return best;
+}
+function computeField() {
+  fieldMap = {};
+  var cycles = [];   // each: list of {bar, pulse, pos12}
+  if (PPB === 12 || PPB === 6 || PPB === 16) {
+    var per = PPB === 6 ? 2 : 1, nCyc = Math.floor(L.bars / per);
+    for (var c = 0; c < nCyc; c++) cycles.push({ bars: [c * per + 1, c * per + per] });
+  }
+  var found = [];
+  used.forEach(function (v) {
+    cycles.forEach(function (cy) {
+      var pts = [], ok = true;
+      L.hits.forEach(function (h) {
+        if (h[0] !== v.id || h[1] < cy.bars[0] || h[1] > cy.bars[1]) return;
+        var q = (h[1] - cy.bars[0]) * PPB + (h[2] - 1), pos;
+        if (Math.abs(q - Math.round(q)) > 1e-6) { ok = false; return; }
+        q = Math.round(q);
+        if (PPB === 16) { var sub = q % 4; if (sub === 1) { ok = false; return; } pos = 3 * Math.floor(q / 4) + (sub === 0 ? 0 : sub - 1); }
+        else pos = q;
+        if (pts.every(function (o) { return o.pos !== pos; })) pts.push({ h: h, pos: pos }); else pts.push({ h: h, pos: pos, dup: 1 });
+      });
+      if (!ok) return;
+      var S = pts.filter(function (o) { return !o.dup; }).map(function (o) { return o.pos; });
+      var re = orientCycle(S);
+      if (re < 0) return;
+      pts.forEach(function (o) { fieldMap[o.h[0] + '|' + o.h[1] + '|' + o.h[2]] = FN[((o.pos - re) % 12 + 12) % 12]; });
+      found.push({ v: v, bars: cy.bars, re: re, names: pts.filter(function (o) { return !o.dup; }).map(function (o) { return FN[((o.pos - re) % 12 + 12) % 12]; }) });
+    });
+  });
+  return found;
+}
+function fieldOf(h) { return fieldMap[h[0] + '|' + h[1] + '|' + h[2]]; }
+
 /* ── STATE ──────────────────────────────────────────────────────────────────── */
 var STEPS = RF.STEPS;
 var stepIx = Math.min(STEPS.length - 1, Math.max(0, +(localStorage.getItem('rf.step') || 1) - 1));
@@ -160,7 +214,7 @@ var muted = {};
 var N = 0, PPB = 0;      // pulses in the loop, pulses per bar
 var tempo = 116;
 var voiceMode = localStorage.getItem('rf.mode') || 'authentic';   // 'authentic' (default) or 'kit'
-var S = null;            // the step itself; L is the version being shown (authentic ensemble or kit)
+var S = null, FIELD = [];            // the step itself; L is the version being shown (authentic ensemble or kit)
 
 /* positions: a hit's place in the loop as a fraction 0..1 */
 function frac(bar, p) { return ((bar - 1) * PPB + (p - 1)) / N; }
@@ -251,7 +305,7 @@ function prepCells() {
     return L.hits.filter(function (h) { return h[0] === v.id; }).map(function (h) {
       var p = h[2], whole = Math.floor(p + 1e-9), part = p - whole, k = subdivOf(h[1], whole);
       var f0 = frac(h[1], p), w = part > 1e-9 || k > 1 ? 1 / (N * k) : 1 / N;
-      return { f0: f0, f1: f0 + w, vel: h[3] || 2 };
+      return { f0: f0, f1: f0 + w, vel: h[3] || 2, fn: fieldOf(h) };
     });
   });
 }
@@ -300,6 +354,7 @@ function drawRing(pos) {
       var lit = pos >= 0 && ((pos - c.f0 + 1) % 1) < glow;
       sector(ctx, cx, cy, a[0], a[1], A(c.f0 + pg / 2), A(c.f1 - pg / 2));
       var col = c.vel === 3 ? '#efe7c6' : c.vel === 1 ? '#77746a' : '#b5b2a4';
+      if (c.fn) col = FCOL[c.fn];
       if (muted[v.id]) col = '#3a3a3a';
       if (lit && !muted[v.id]) col = '#f2d55e';
       ctx.fillStyle = col; ctx.fill();
@@ -408,7 +463,7 @@ function drawGrid() {
             var pos = p + s / k, hit = null;
             L.hits.forEach(function (h) { if (h[0] === v.id && h[1] === bar && Math.abs(h[2] - pos) < 1e-6) hit = h; });
             var fill = '#fff';
-            if (hit) fill = muted[v.id] ? '#d4d4d6' : hit[3] === 3 ? '#4b4b50' : hit[3] === 1 ? '#b9b9bd' : '#828286';
+            if (hit) fill = muted[v.id] ? '#d4d4d6' : fieldOf(hit) ? FCOL[fieldOf(hit)] : hit[3] === 3 ? '#4b4b50' : hit[3] === 1 ? '#b9b9bd' : '#828286';
             el('rect', { x: x + s * cw / k, y: yy, width: cw / k, height: ch, fill: fill, stroke: '#bdbdbd', 'stroke-width': 1.5 }, g);
           }
         });
@@ -561,6 +616,14 @@ function drawCard() {
     h += '<tr><td class="v">' + v.label + '</td><td class="n">' + r.core + '</td><td class="n">' + r.iv + '</td><td class="x">' + (r.except || '') + '</td></tr>';
   });
   h += '</table>';
+  var fr = FIELD;
+  if (!(PPB === 12 || PPB === 6 || PPB === 16)) h += '<div class="listen" style="font-size:12px;color:#a9a69b">g(x): this loop has no 12-pulse cycle (' + PPB + ' pulses per bar), so no stroke takes a field colour.</div>';
+  else if (!fr.length) h += '<div class="listen" style="font-size:12px;color:#a9a69b">g(x): no voice puts five or more strokes of a 12-pulse cycle on the field\'s non-negative half, so every block stays grey.</div>';
+  else {
+    var seen = {};
+    h += '<div class="listen" style="font-size:12px;color:#a9a69b">g(x) — coloured strokes: ' + fr.filter(function (f) { var k = f.v.id + f.names.join(); if (seen[k]) return false; seen[k] = 1; return true; })
+      .map(function (f) { return f.v.label + ' ' + f.names.map(function (n) { return '<span style="color:' + FCOL[n] + '">' + n + '</span>'; }).join(' '); }).join(' · ') + '</div>';
+  }
   if (firstOfStage && st) h += '<div class="stageintro"><b style="font-weight:500;color:#cfcbbd">Stage ' + st.n + '.</b> ' + st.text + '</div>';
   if (stepIx === STEPS.length - 1 && STEPS.length < RF.TOTAL) h += '<div class="next-hint">Step ' + (L.n + 1) + ' arrives when this one is learned.</div>';
   document.getElementById('card').innerHTML = h;
@@ -587,7 +650,7 @@ function loadStep(i) {
   document.getElementById('next').disabled = i >= STEPS.length - 1;
   document.getElementById('ringkey').innerHTML = 'Rings, outer to inner: ' + used.map(function (v) { return '<b>' + v.label + '</b>'; }).join(' · ') +
     '. One revolution is the whole ' + L.bars + '-bar loop, starting at 12 o\'clock.';
-  buildEvents(); prepCells(); drawCard(); drawGrid(); drawStaff(); sizeRing(); draw(-1);
+  FIELD = computeField(); buildEvents(); prepCells(); drawCard(); drawGrid(); drawStaff(); sizeRing(); draw(-1);
   if (was) start();
 }
 
