@@ -109,6 +109,8 @@ main.ringonly { grid-template-columns: minmax(320px, 820px) minmax(300px, 1fr); 
   <div class="sep"></div>
   <button id="play" title="Play / stop (space)">Play</button>
   <label>tempo <input type="range" id="tempo" min="40" max="240" step="1" value="116"><output id="tempoOut">♩ 116</output></label>
+  <button id="ramp" title="Glide from half to double the default tempo over the set duration, then back down over the same time, and again">Tempo ramp</button>
+  <label><input type="number" id="rampMin" min="0.5" max="120" step="0.5" value="5"> min</label>
   <button id="countin" title="One bar of clicks before the loop starts">Count-in</button>
   <span class="odo" id="odo" title="Time played and complete loops since the last reset">0:00 · 0 loops</span>
   <button id="odoReset" title="Reset the counter">reset</button>
@@ -142,7 +144,7 @@ main.ringonly { grid-template-columns: minmax(320px, 820px) minmax(300px, 1fr); 
 </main>
 
 <script src="vendor/vexflow-bravura.js?v=4.2.5"></script>
-<script src="steps.js?v=2"></script>
+<script src="steps.js?v=3"></script>
 <script>
 (function () {
 'use strict';
@@ -282,41 +284,96 @@ function buildEvents() {
   events = L.hits.map(function (h) { return { v: h[0], f: frac(h[1], h[2]), vel: h[3] || 2 }; })
     .sort(function (a, b) { return a.f - b.f; });
 }
+/* Loop phase P counts loops since the start (fractional). With a steady tempo P grows linearly.
+   The tempo ramp is a triangle: bpm glides linearly from b0 (½× default) up to b1 (2×) over D seconds,
+   then back down over the next D, and so on. Within a leg u seconds long, with a = (b1−b0)/(2D) and
+   C = seconds·bpm per loop: rising P = (b0·u + a·u²)/C, falling P = (b1·u − a·u²)/C; every leg holds
+   the same number of loops, (b0+b1)·D/(2C). Strokes are scheduled by inverting those quadratics. */
+var rampOn = false, rampRun = null;
+function loopC() { return N * 240 / L.pulse; }   // loopSeconds() = loopC() / tempo
+function legLoops() { var R = rampRun; return (R.b0 + R.b1) * R.D / (2 * loopC()); }
+function phaseAt(t) {
+  var tau = t - startTime;
+  if (!rampRun) return tau / loopSeconds();
+  var R = rampRun, C = loopC();
+  if (tau < 0) return tau * R.b0 / C;
+  var k = Math.floor(tau / R.D), u = tau - k * R.D;
+  var inLeg = k % 2 === 0 ? (R.b0 * u + R.a * u * u) / C : (R.b1 * u - R.a * u * u) / C;
+  return k * legLoops() + inLeg;
+}
+function timeOfPhase(P) {
+  if (!rampRun) return startTime + P * loopSeconds();
+  var R = rampRun, C = loopC();
+  if (P < 0) return startTime + P * C / R.b0;
+  var Lg = legLoops(), k = Math.floor(P / Lg), r = (P - k * Lg) * C, u;
+  if (Math.abs(R.a) < 1e-12) u = r / R.b0;
+  else if (k % 2 === 0) u = (-R.b0 + Math.sqrt(R.b0 * R.b0 + 4 * R.a * r)) / (2 * R.a);
+  else u = (R.b1 - Math.sqrt(Math.max(0, R.b1 * R.b1 - 4 * R.a * r))) / (2 * R.a);
+  return startTime + k * R.D + u;
+}
+function rampBpm(tau) {
+  var R = rampRun; tau = Math.max(0, tau);
+  var k = Math.floor(tau / R.D), u = tau - k * R.D;
+  return k % 2 === 0 ? R.b0 + 2 * R.a * u : R.b1 - 2 * R.a * u;
+}
+function rampRising(tau) { return Math.floor(Math.max(0, tau) / rampRun.D) % 2 === 0; }
 function schedule() {
-  var ahead = AC.currentTime + 0.12, dur = loopSeconds();
+  var ahead = AC.currentTime + 0.12;
   for (var guard = 0; guard < 2000; guard++) {
-    var e = events[nextI], t = startTime + (cycle + e.f) * dur;
+    var e = events[nextI], t = timeOfPhase(cycle + e.f);
     if (t > ahead) break;
     if (t >= AC.currentTime - 0.02 && !muted[e.v]) strike(e.v, e.vel, Math.max(t, AC.currentTime));
     nextI++; if (nextI >= events.length) { nextI = 0; cycle++; }
   }
 }
-function start() {
+function start(resumeTau) {
   ensureAudio(); if (AC.state === 'suspended') AC.resume();
   loadKit(used.map(function (v) { return v.id; }).concat(countIn ? ['xstick'] : [])).then(function () {
+    var base = L.tempo;
+    if (rampOn) {
+      var D = Math.max(30, (+document.getElementById('rampMin').value || 5) * 60), b0 = base * 0.5, b1 = base * 2;
+      rampRun = { b0: b0, b1: b1, D: D, a: (b1 - b0) / (2 * D) };
+      tempo = b0;
+    } else rampRun = null;
     var now = AC.currentTime + 0.08, beat = (60 / tempo) * (4 / L.meter[1]);
-    if (countIn) { for (var i = 0; i < L.meter[0]; i++) strike('xstick', i === 0 ? 3 : 2, now + i * beat); now += L.meter[0] * beat; }
-    startTime = now; nextI = 0; cycle = 0; playing = true;
+    if (resumeTau != null && rampRun) { startTime = now - resumeTau; }
+    else {
+      if (countIn) { for (var i = 0; i < L.meter[0]; i++) strike('xstick', i === 0 ? 3 : 2, now + i * beat); now += L.meter[0] * beat; }
+      startTime = now;
+    }
+    var P0 = Math.max(0, phaseAt(now)); cycle = Math.floor(P0); nextI = 0;
+    while (nextI < events.length && events[nextI].f < P0 - cycle) nextI++;
+    if (nextI >= events.length) { nextI = 0; cycle++; }
+    playing = true;
     timer = setInterval(schedule, 25); schedule();
     document.getElementById('play').textContent = 'Stop'; document.getElementById('play').classList.add('on');
   });
 }
 function stop() {
   bankOdo();
+  rampRun = null;
   playing = false; clearInterval(timer); timer = null;
   openHH.forEach(function (o) { try { o.g.gain.setTargetAtTime(0, AC.currentTime, 0.02); } catch (e) {} }); openHH = [];
   document.getElementById('play').textContent = 'Play'; document.getElementById('play').classList.remove('on');
   draw(-1);
 }
 function setTempo(t) {
-  if (playing) {   // keep the phase of the loop when the tempo moves; the counter keeps counting
-    var now = AC.currentTime, cycles = (now - startTime) / loopSeconds(), sec = now - startTime;
+  if (playing) {   // keep the phase of the loop when the tempo moves; the counter keeps counting.
+    var now = AC.currentTime, cycles = phaseAt(now), sec = now - startTime;   // a hand on the slider ends a ramp
+    rampRun = null; if (rampOn) { rampOn = false; document.getElementById('ramp').classList.remove('on'); }
     tempo = t; startTime = now - cycles * loopSeconds();
     odoTime += sec - (now - startTime);
   } else tempo = t;
-  document.getElementById('tempoOut').textContent = '♩ ' + t;
+  showTempo();
 }
-function runCycles() { return playing && AC ? Math.max(0, (AC.currentTime - startTime) / loopSeconds()) : 0; }
+function showTempo() {
+  var out = document.getElementById('tempoOut');
+  if (rampRun) { var up = rampRising(AC.currentTime - startTime); out.textContent = '♩ ' + Math.round(tempo) + (up ? ' ↗ ' + Math.round(rampRun.b1) : ' ↘ ' + Math.round(rampRun.b0)); }
+  else if (rampOn && !playing) out.textContent = '♩ ' + Math.round(L.tempo * 0.5) + ' ↗ ' + Math.round(L.tempo * 2);
+  else out.textContent = '♩ ' + Math.round(tempo);
+  document.getElementById('tempo').value = Math.round(tempo);
+}
+function runCycles() { return playing && AC ? Math.max(0, phaseAt(AC.currentTime)) : 0; }
 function runSeconds() { return playing && AC ? Math.max(0, AC.currentTime - startTime) : 0; }
 function bankOdo() { if (!playing) return; odoTime += runSeconds(); odoLoops += runCycles(); }
 function showOdo() {
@@ -334,7 +391,7 @@ function resetOdo() {
 }
 function position() {   // 0..1 through the loop, or -1 when stopped / counting in
   if (!playing) return -1;
-  var x = (AC.currentTime - startTime) / loopSeconds();
+  var x = phaseAt(AC.currentTime);
   if (x < 0) return -1;
   return x - Math.floor(x);
 }
@@ -687,7 +744,7 @@ function drawCard() {
 
 /* ── LOAD A STEP ────────────────────────────────────────────────────────────── */
 function loadStep(i, keepState) {
-  var was = playing; if (playing) stop();
+  var was = playing, resumeTau = (playing && rampRun && keepState) ? AC.currentTime - startTime : null; if (playing) stop();
   if (S !== STEPS[i]) { region = null; odoTime = 0; odoLoops = 0; showOdo(); }
   stepIx = i; S = STEPS[i]; localStorage.setItem('rf.step', S.n);
   var full = S;
@@ -707,7 +764,7 @@ function loadStep(i, keepState) {
   var ids = {}; full.hits.forEach(function (h) { ids[h[0]] = 1; });
   used = VOICES.filter(function (v) { return ids[v.id]; });
   if (!keepState) { muted = {}; tempo = L.tempo; }
-  document.getElementById('tempo').value = tempo; document.getElementById('tempoOut').textContent = '♩ ' + tempo;
+  showTempo();
   document.getElementById('stepnum').textContent = 'Step ' + L.n + ' of ' + RF.TOTAL;
   document.getElementById('prev').disabled = i === 0;
   document.getElementById('next').disabled = i >= STEPS.length - 1;
@@ -715,7 +772,7 @@ function loadStep(i, keepState) {
     '. One revolution is ' + (L.bars === S.bars ? 'the whole ' + L.bars + '-bar loop' : 'bars ' + barLabel(1) + '–' + barLabel(L.bars)) + ', starting at 12 o\'clock.';
   applyViews();
   FIELD = computeField(); buildEvents(); prepCells(); drawCard(); drawGrid(); drawStaff(); sizeRing(); draw(-1);
-  if (was) start();
+  if (was) start(resumeTau);
 }
 
 /* ── WIRING ─────────────────────────────────────────────────────────────────── */
@@ -750,6 +807,11 @@ function setRegion(a, b) {
 document.getElementById('barFrom').onchange = function () { setRegion(+this.value, +document.getElementById('barTo').value); };
 document.getElementById('barTo').onchange = function () { setRegion(+document.getElementById('barFrom').value, +this.value); };
 document.getElementById('odoReset').onclick = resetOdo;
+document.getElementById('ramp').onclick = function () {
+  rampOn = !rampOn; this.classList.toggle('on', rampOn);
+  if (playing) { stop(); start(); } else showTempo();
+};
+document.getElementById('rampMin').onchange = function () { if (playing && rampRun) { stop(); start(); } };
 document.getElementById('barAll').onclick = function () { setRegion(1, S.bars); };
 document.getElementById('modeAuth').onclick = function () { setMode('authentic'); };
 document.getElementById('modeKit').onclick = function () { setMode('kit'); };
@@ -759,7 +821,13 @@ document.addEventListener('keydown', function (e) {
 });
 var rt = null;
 window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { sizeRing(); drawGrid(); drawStaff(); draw(position()); }, 120); });
-(function frame() { if (playing) { draw(position()); showOdo(); } requestAnimationFrame(frame); })();
+(function frame() {
+  if (playing) {
+    if (rampRun) { tempo = rampBpm(AC.currentTime - startTime); showTempo(); }
+    draw(position()); showOdo();
+  }
+  requestAnimationFrame(frame);
+})();
 loadStep(stepIx);
 })();
 </script>
