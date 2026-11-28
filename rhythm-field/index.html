@@ -78,7 +78,7 @@ table.read td.x { font-family: var(--font-mono); color: var(--dim); font-size: 1
 .lower { padding: 0 22px 22px; }
 @media (max-width: 960px){ .lower { padding: 0 16px 16px; } }
 .paper { background: var(--paper); color: #111; border-radius: 6px; padding: 10px 14px 8px; margin-bottom: 14px; position: relative; overflow: hidden; }
-.paper h3 { font-family: var(--font-sans); font-size: 15px; font-weight: 500; color: #666; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+.paper h3 { font-family: var(--font-sans); font-size: 13px; margin-bottom: 2px !important; font-weight: 500; color: #666; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
 #staff { position: relative; }
 #staff svg { display: block; }
 #staffhead { position: absolute; width: 2px; background: rgba(196, 160, 40, .75); pointer-events: none; display: none; }
@@ -102,11 +102,15 @@ body.fit { height: 100vh; overflow: hidden; display: flex; flex-direction: colum
 body.fit main { flex: none; grid-template-columns: auto 1fr; padding: 12px 22px 10px !important; }
 body.fit main.noring { grid-template-columns: 1fr; }
 body.fit .ringbox { aspect-ratio: auto; }
-body.fit .lower { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; }
-body.fit .lower .paper { margin-bottom: 0; }
-body.fit #staffPaper { flex: 0 0 auto; }
-body.fit #gridPaper { flex: 1 1 0; min-height: 0; overflow: auto; }
-body.fit .lower .paper:only-child, body.fit #staffPaper:last-child { flex: 1 1 0; overflow: auto; }
+body.fit .lower { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; }
+body.fit .lower .paper { margin-bottom: 0; overflow: hidden; flex: none; }
+main.noguide { grid-template-columns: 1fr !important; justify-items: center; }
+main.noguide #cardcol { display: none; }
+.ringbox { touch-action: none; }
+body.fit .paper { padding-top: 4px; }
+body.fit .paper h3 { position: absolute; left: 14px; top: 6px; font-size: 11px; z-index: 2; pointer-events: none; }
+body.fit .paper h3 span { display: none; }
+.ringhint { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: #6f6d66; pointer-events: none; }
 .paper h3 span { float: right; text-transform: none; letter-spacing: 0; font-weight: 400; color: #888; }
 </style>
 </head>
@@ -140,13 +144,16 @@ body.fit .lower .paper:only-child, body.fit #staffPaper:last-child { flex: 1 1 0
   <button id="barAll" title="Show the whole loop">all</button>
   <div class="sep"></div>
   <button class="view on" id="vRing">Rings</button>
+  <button class="view" id="mBar" title="One bar per revolution, advancing bar by bar">Bar</button>
+  <button class="view" id="mSpiral" title="The loop wound on a torus: each bar one turn around the tube, the whole loop once around the ring">Spiral</button>
+  <button class="view on" id="vGuide">Guide</button>
   <button class="view on" id="vStaff">Notation</button>
   <button class="view on" id="vGrid">Pulseblock</button>
 </div>
 
 <main id="main">
   <div class="ringcol">
-    <div class="ringbox" id="ringbox"><canvas id="ring"></canvas></div>
+    <div class="ringbox" id="ringbox"><canvas id="ring"></canvas><div class="ringhint" id="ringhint"></div></div>
   </div>
   <div id="cardcol">
     <div class="card" id="card"></div>
@@ -158,7 +165,7 @@ body.fit .lower .paper:only-child, body.fit #staffPaper:last-child { flex: 1 1 0
 </section>
 
 <script src="vendor/vexflow-bravura.js?v=4.2.5"></script>
-<script src="steps.js?v=4"></script>
+<script src="steps.js?v=5"></script>
 <script>
 (function () {
 'use strict';
@@ -251,8 +258,10 @@ var N = 0, PPB = 0;      // pulses in the loop, pulses per bar
 var tempo = 116;
 var voiceMode = localStorage.getItem('rf.mode') || 'authentic';   // 'authentic' (default) or 'kit'
 var S = null, FIELD = [];
-var views = { ring: true, staff: true, grid: true };
-try { var sv = JSON.parse(localStorage.getItem('rf.views') || 'null'); if (sv) views = sv; } catch (e) {}
+var views = { ring: true, staff: true, grid: true, guide: true };
+var ringMode = { bar: false, spiral: false };
+try { var sm = JSON.parse(localStorage.getItem('rf.ringmode') || 'null'); if (sm) ringMode = sm; } catch (e) {}
+try { var sv = JSON.parse(localStorage.getItem('rf.views') || 'null'); if (sv) { views = sv; if (views.guide === undefined) views.guide = true; } } catch (e) {}
 var region = null;   // [fromBar, toBar] in the step's own numbering            // the step itself; L is the version being shown (authentic ensemble or kit)
 
 /* positions: a hit's place in the loop as a fraction 0..1 */
@@ -432,19 +441,26 @@ function sector(ctx, cx, cy, r0, r1, a0, a1) {
 function draw(pos) {
   drawRing(pos); moveGridHead(pos); moveStaffHead(pos);
 }
+function currentBar(pos) { return pos >= 0 ? Math.min(L.bars - 1, Math.floor(pos * L.bars + 1e-9)) : 0; }
 function drawRing(pos) {
   if (!views.ring) return;
+  if (ringMode.spiral) { drawTorus(pos); return; }
+  document.getElementById('ringhint').textContent = '';
   var W = ring.width, H = ring.height, ctx = rctx;
   ctx.clearRect(0, 0, W, H);
   if (!L) return;
   var cx = W / 2, cy = H / 2, R = W * 0.43, r0 = W * 0.17, d = window.devicePixelRatio || 1;
   var n = used.length, groupGap = 7 * d, hasSplit = used.some(function (v) { return v.group === 'pitched'; }) && used.some(function (v) { return v.group === 'atonal'; });
   var band = (R - r0 - (hasSplit ? groupGap : 0)) / n, gap = Math.max(1.5 * d, band * 0.12);
-  var A = function (f) { return -Math.PI / 2 + f * Math.PI * 2; };
+  /* the window shown on the circle: the whole loop, or (Bar mode) the bar now sounding */
+  var cb = currentBar(pos), w0 = ringMode.bar ? cb / L.bars : 0, w1 = ringMode.bar ? (cb + 1) / L.bars : 1, span = w1 - w0;
+  var Nw = ringMode.bar ? PPB : N, k0 = ringMode.bar ? cb * PPB : 0;
+  var A = function (f) { return -Math.PI / 2 + ((f - w0) / span) * Math.PI * 2; };
+  var inWin = function (f) { return f >= w0 - 1e-9 && f < w1 - 1e-9; };
   var dur = loopSeconds(), glow = 0.22 / dur;
-  // swept wedge
-  if (pos >= 0) {
-    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R + 4 * d, A(0), A(pos)); ctx.closePath();
+  var lp = pos >= 0 && inWin(pos) ? pos : -1;
+  if (lp >= 0) {
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R + 4 * d, A(w0), A(lp)); ctx.closePath();
     ctx.fillStyle = 'rgba(216,200,120,0.07)'; ctx.fill();
   }
   var radii = [], rr = R;
@@ -452,59 +468,184 @@ function drawRing(pos) {
     if (hasSplit && i > 0 && used[i - 1].group !== v.group) rr -= groupGap;
     radii.push([rr - band + gap / 2, rr - gap / 2]); rr -= band;
   });
-  // empty pulse cells
-  var pg = Math.min(0.012, 0.18 / N);   // angular gap between pulse cells, in loop fraction
+  var pg = Math.min(0.012, 0.18 / Nw) * span;
   used.forEach(function (v, i) {
     var a = radii[i];
-    for (var k = 0; k < N; k++) {
-      sector(ctx, cx, cy, a[0], a[1], A(k / N + pg / 2), A((k + 1) / N - pg / 2));
+    for (var k = 0; k < Nw; k++) {
+      var f = (k0 + k) / N;
+      sector(ctx, cx, cy, a[0], a[1], A(f + pg / 2), A(f + 1 / N - pg / 2));
       ctx.fillStyle = muted[v.id] ? '#141414' : '#262626'; ctx.fill();
     }
   });
-  // strokes
   used.forEach(function (v, i) {
     var a = radii[i];
     cells[i].forEach(function (c) {
+      if (!inWin(c.f0)) return;
       var lit = pos >= 0 && ((pos - c.f0 + 1) % 1) < glow;
       sector(ctx, cx, cy, a[0], a[1], A(c.f0 + pg / 2), A(c.f1 - pg / 2));
-      var col = c.vel === 3 ? '#efe7c6' : c.vel === 1 ? '#77746a' : '#b5b2a4';
-      if (c.fn) col = FCOL[c.fn];
-      if (muted[v.id]) col = '#3a3a3a';
-      if (lit && !muted[v.id]) col = '#f2d55e';
-      ctx.fillStyle = col; ctx.fill();
+      ctx.fillStyle = cellColor(v, c, lit); ctx.fill();
     });
   });
-  // bar and beat spokes
   var beats = [], acc = 0; L.group.forEach(function (g) { beats.push(acc); acc += g; });
+  var fs = Math.min(16 * d, W * 0.032);
   for (var b = 0; b < L.bars; b++) {
+    if (ringMode.bar && b !== cb) continue;
     beats.forEach(function (bp, j) {
-      var f = (b * PPB + bp) / N, a = A(f), isBar = j === 0;
+      var f = (b * PPB + bp) / N, an = A(f), isBar = j === 0;
       ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * (r0 - (isBar ? 10 : 2) * d), cy + Math.sin(a) * (r0 - (isBar ? 10 : 2) * d));
-      ctx.lineTo(cx + Math.cos(a) * (R + (isBar ? 12 : 4) * d), cy + Math.sin(a) * (R + (isBar ? 12 : 4) * d));
+      ctx.moveTo(cx + Math.cos(an) * (r0 - (isBar ? 10 : 2) * d), cy + Math.sin(an) * (r0 - (isBar ? 10 : 2) * d));
+      ctx.lineTo(cx + Math.cos(an) * (R + (isBar ? 12 : 4) * d), cy + Math.sin(an) * (R + (isBar ? 12 : 4) * d));
       ctx.strokeStyle = isBar ? '#9a988e' : '#4a4a46'; ctx.lineWidth = (isBar ? 1.6 : 1) * d; ctx.stroke();
     });
-    var am = A((b * PPB) / N) + 0.02, rl = R + Math.min(26 * d, W * 0.045);
-    ctx.fillStyle = '#8a8a86'; ctx.font = Math.min(16 * d, W * 0.032) + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(String(barLabel(b + 1)), cx + Math.cos(am) * rl, cy + Math.sin(am) * rl);
+    ctx.fillStyle = '#8a8a86'; ctx.font = fs + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    var rl = R + Math.min(26 * d, W * 0.045);
+    if (ringMode.bar) {   // in Bar mode the labels round the circle are the pulse numbers
+      for (var q = 0; q < PPB; q++) { var aq = A((b * PPB + q + 0.5) / N); ctx.fillText(String(q + 1), cx + Math.cos(aq) * rl, cy + Math.sin(aq) * rl); }
+    } else {
+      var am = A((b * PPB) / N) + 0.02;
+      ctx.fillText(String(barLabel(b + 1)), cx + Math.cos(am) * rl, cy + Math.sin(am) * rl);
+    }
   }
-  // hand
-  if (pos >= 0) {
-    var ah = A(pos);
+  if (lp >= 0) {
+    var ah = A(lp);
     ctx.beginPath(); ctx.moveTo(cx + Math.cos(ah) * r0 * 0.55, cy + Math.sin(ah) * r0 * 0.55);
     ctx.lineTo(cx + Math.cos(ah) * (R + 14 * d), cy + Math.sin(ah) * (R + 14 * d));
     ctx.strokeStyle = '#d8c878'; ctx.lineWidth = 2 * d; ctx.stroke();
   }
-  // centre: meter and bar · pulse
   ctx.fillStyle = '#cfcbbd'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = 'italic ' + (24 * d) + 'px IBM Plex Serif, serif';
-  ctx.fillText(L.meter[0] + '/' + L.meter[1], cx, cy - 14 * d);
-  ctx.font = (16 * d) + 'px IBM Plex Mono, monospace'; ctx.fillStyle = '#8a8a86';
+  ctx.font = 'italic ' + Math.min(24 * d, W * 0.05) + 'px IBM Plex Serif, serif';
+  ctx.fillText(ringMode.bar ? 'bar ' + barLabel(cb + 1) : L.meter[0] + '/' + L.meter[1], cx, cy - 14 * d);
+  ctx.font = Math.min(16 * d, W * 0.034) + 'px IBM Plex Mono, monospace'; ctx.fillStyle = '#8a8a86';
   if (pos >= 0) {
     var gp = Math.floor(pos * N + 1e-9);
-    ctx.fillText('bar ' + barLabel(Math.floor(gp / PPB) + 1) + ' · ' + ((gp % PPB) + 1), cx, cy + 16 * d);
-  } else ctx.fillText(L.bars === S.bars ? L.bars + ' bars' : 'bars ' + barLabel(1) + '–' + barLabel(L.bars), cx, cy + 16 * d);
+    ctx.fillText(ringMode.bar ? 'pulse ' + ((gp % PPB) + 1) : 'bar ' + barLabel(Math.floor(gp / PPB) + 1) + ' · ' + ((gp % PPB) + 1), cx, cy + 16 * d);
+  } else ctx.fillText(ringMode.bar ? L.meter[0] + '/' + L.meter[1] : (L.bars === S.bars ? L.bars + ' bars' : 'bars ' + barLabel(1) + '–' + barLabel(L.bars)), cx, cy + 16 * d);
 }
+function cellColor(v, c, lit) {
+  var col = c.vel === 3 ? '#efe7c6' : c.vel === 1 ? '#77746a' : '#b5b2a4';
+  if (c.fn) col = FCOL[c.fn];
+  if (muted[v.id]) col = '#3a3a3a';
+  if (lit && !muted[v.id]) col = '#f2d55e';
+  return col;
+}
+
+/* ── SPIRAL: the loop wound on a torus ─────────────────────────────────────────
+   Time f (0..1 through the loop) goes once round the ring (major angle θ = 2πf) while each bar
+   goes once round the tube (minor angle φ = 2π·bars·f), so the end of the loop joins its start
+   with no seam. Every downbeat sits on the outer equator. Each voice is its own tube, outermost
+   voice widest. Drag to orbit, scroll or pinch to zoom, double-click to reset. */
+var cam = { yaw: 0, pitch: 0.85, zoom: 1 };
+function camReset() { cam.yaw = 0; cam.pitch = 0.85; cam.zoom = 1; }
+function torusPoint(f, r, Rm) {
+  var th = Math.PI / 2 - 2 * Math.PI * f, ph = 2 * Math.PI * ((f * L.bars) % 1);
+  var rho = Rm + r * Math.cos(ph);
+  return [rho * Math.cos(th), rho * Math.sin(th), r * Math.sin(ph)];
+}
+function project(P, W, H) {
+  var cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), x = P[0] * cy - P[1] * sy, y = P[0] * sy + P[1] * cy, z = P[2];
+  var cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), y2 = y * cp - z * sp, z2 = y * sp + z * cp;
+  var dist = 3.2 / cam.zoom, s = (W * 0.3) * 3.2 / Math.max(0.3, dist + y2);
+  return { x: W / 2 + x * s, y: H / 2 - z2 * s, depth: y2, s: s };
+}
+function drawTorus(pos) {
+  var W = ring.width, H = ring.height, ctx = rctx, d = window.devicePixelRatio || 1;
+  ctx.clearRect(0, 0, W, H);
+  if (!L) return;
+  document.getElementById('ringhint').textContent = 'drag to orbit · scroll to zoom · double-click to reset';
+  var Rm = 1, rMax = 0.36, rMin = used.length > 1 ? 0.14 : 0.36, n = used.length;
+  var rad = used.map(function (v, i) { return n > 1 ? rMax - (rMax - rMin) * i / (n - 1) : rMax; });
+  var cb = currentBar(pos), dur = loopSeconds(), glow = 0.22 / dur;
+  var dimBar = function (f) { return ringMode.bar && Math.floor(f * L.bars + 1e-9) !== cb; };
+  var items = [];
+  // the helix of each voice, as short segments (depth-sorted with everything else)
+  var steps = Math.max(240, N * 12);
+  used.forEach(function (v, i) {
+    for (var k = 0; k < steps; k++) {
+      var f0 = k / steps, f1 = (k + 1) / steps, a = project(torusPoint(f0, rad[i], Rm), W, H), b = project(torusPoint(f1, rad[i], Rm), W, H);
+      items.push({ z: (a.depth + b.depth) / 2, t: 'seg', a: a, b: b, dim: dimBar(f0) });
+    }
+  });
+  // the major circle (the loop's own axis) and the downbeat line on the outer equator
+  for (var k = 0; k < 180; k++) {
+    var a = project(torusPoint(k / 180, 0, Rm), W, H), b = project(torusPoint((k + 1) / 180, 0, Rm), W, H);
+    items.push({ z: (a.depth + b.depth) / 2, t: 'axis', a: a, b: b });
+  }
+  // a cross-section ring of the outer tube at every downbeat: the bar slices
+  for (var bb = 0; bb < L.bars; bb++) {
+    var thb = Math.PI / 2 - 2 * Math.PI * bb / L.bars;
+    for (var kk = 0; kk < 36; kk++) {
+      var ring3 = function (ph) { var rho = Rm + rMax * Math.cos(ph); return project([rho * Math.cos(thb), rho * Math.sin(thb), rMax * Math.sin(ph)], W, H); };
+      var ra = ring3(2 * Math.PI * kk / 36), rb2 = ring3(2 * Math.PI * (kk + 1) / 36);
+      items.push({ z: (ra.depth + rb2.depth) / 2, t: 'slice', a: ra, b: rb2, dim: ringMode.bar && bb !== cb });
+    }
+  }
+  // empty pulses and strokes
+  used.forEach(function (v, i) {
+    for (var q = 0; q < N; q++) {
+      var f = (q + 0.5) / N, P = project(torusPoint(f, rad[i], Rm), W, H);
+      items.push({ z: P.depth, t: 'cell', p: P, dim: dimBar(f) });
+    }
+    cells[i].forEach(function (c) {
+      var fm = (c.f0 + c.f1) / 2, P = project(torusPoint(fm, rad[i], Rm), W, H);
+      var lit = pos >= 0 && ((pos - c.f0 + 1) % 1) < glow;
+      items.push({ z: P.depth - 1e-3, t: 'hit', p: P, col: cellColor(v, c, lit), lit: lit, dim: dimBar(c.f0), w: (c.f1 - c.f0) * N });
+    });
+  });
+  // bar numbers just outside each downbeat
+  for (var b2 = 0; b2 < L.bars; b2++) {
+    var P2 = project(torusPoint(b2 / L.bars, rMax + 0.12, Rm), W, H);
+    items.push({ z: P2.depth, t: 'label', p: P2, s: String(barLabel(b2 + 1)), dim: ringMode.bar && b2 !== cb });
+  }
+  // the playhead: a gold ring round the tube where the loop now is
+  if (pos >= 0) {
+    for (var k2 = 0; k2 < 48; k2++) {
+      var th = Math.PI / 2 - 2 * Math.PI * pos, rr = rMax + 0.06;
+      var mk = function (ph) { var rho = Rm + rr * Math.cos(ph); return project([rho * Math.cos(th), rho * Math.sin(th), rr * Math.sin(ph)], W, H); };
+      var a3 = mk(2 * Math.PI * k2 / 48), b3 = mk(2 * Math.PI * (k2 + 1) / 48);
+      items.push({ z: (a3.depth + b3.depth) / 2, t: 'head', a: a3, b: b3 });
+    }
+    used.forEach(function (v, i) { var Ph = project(torusPoint(pos, rad[i], Rm), W, H); items.push({ z: Ph.depth - 2e-3, t: 'dot', p: Ph }); });
+  }
+  items.sort(function (p, q) { return q.z - p.z; });   // far first
+  items.forEach(function (it) {
+    var fade = function (zz) { return Math.max(0.25, Math.min(1, 0.75 - zz * 0.35)); };
+    ctx.globalAlpha = (it.dim ? 0.22 : 1) * fade(it.z);
+    if (it.t === 'seg') { ctx.beginPath(); ctx.moveTo(it.a.x, it.a.y); ctx.lineTo(it.b.x, it.b.y); ctx.strokeStyle = '#4a4a46'; ctx.lineWidth = 1.2 * d; ctx.stroke(); }
+    else if (it.t === 'slice') { ctx.beginPath(); ctx.moveTo(it.a.x, it.a.y); ctx.lineTo(it.b.x, it.b.y); ctx.strokeStyle = '#3d3c38'; ctx.lineWidth = 1 * d; ctx.stroke(); }
+    else if (it.t === 'axis') { ctx.beginPath(); ctx.moveTo(it.a.x, it.a.y); ctx.lineTo(it.b.x, it.b.y); ctx.strokeStyle = '#2c2c2a'; ctx.lineWidth = 1 * d; ctx.stroke(); }
+    else if (it.t === 'cell') { ctx.beginPath(); ctx.arc(it.p.x, it.p.y, Math.max(1, 0.012 * it.p.s), 0, 7); ctx.fillStyle = '#3a3a37'; ctx.fill(); }
+    else if (it.t === 'hit') { ctx.beginPath(); ctx.arc(it.p.x, it.p.y, Math.max(2, (it.lit ? 0.05 : 0.036) * it.p.s * Math.min(1, 0.55 + 0.45 * it.w)), 0, 7); ctx.fillStyle = it.col; ctx.fill(); }
+    else if (it.t === 'label') { ctx.fillStyle = '#9a988e'; ctx.font = Math.min(15 * d, W * 0.03) + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(it.s, it.p.x, it.p.y); }
+    else if (it.t === 'head') { ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.moveTo(it.a.x, it.a.y); ctx.lineTo(it.b.x, it.b.y); ctx.strokeStyle = '#d8c878'; ctx.lineWidth = 2 * d; ctx.stroke(); }
+    else if (it.t === 'dot') { ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(it.p.x, it.p.y, Math.max(2, 0.018 * it.p.s), 0, 7); ctx.strokeStyle = '#f2d55e'; ctx.lineWidth = 1.5 * d; ctx.stroke(); }
+  });
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#8a8a86'; ctx.font = Math.min(15 * d, W * 0.03) + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  var gp = pos >= 0 ? Math.floor(pos * N + 1e-9) : -1;
+  ctx.fillText(L.meter[0] + '/' + L.meter[1] + (gp >= 0 ? ' · bar ' + barLabel(Math.floor(gp / PPB) + 1) + ' · ' + ((gp % PPB) + 1) : ' · ' + L.bars + ' bars'), 10 * d, 10 * d);
+}
+(function orbit() {
+  var drag = null, pts = {};
+  function redraw() { if (!playing) drawRing(-1); }
+  ring.addEventListener('pointerdown', function (e) { if (!ringMode.spiral) return; ring.setPointerCapture(e.pointerId); pts[e.pointerId] = [e.clientX, e.clientY]; drag = { x: e.clientX, y: e.clientY }; });
+  ring.addEventListener('pointermove', function (e) {
+    if (!ringMode.spiral || !pts[e.pointerId]) return;
+    var ids = Object.keys(pts);
+    if (ids.length === 2) {   // pinch
+      var o = ids[0] == e.pointerId ? pts[ids[1]] : pts[ids[0]], p0 = pts[e.pointerId];
+      var d0 = Math.hypot(p0[0] - o[0], p0[1] - o[1]), d1 = Math.hypot(e.clientX - o[0], e.clientY - o[1]);
+      if (d0 > 0) cam.zoom = Math.max(0.4, Math.min(4, cam.zoom * d1 / d0));
+    } else {
+      cam.yaw -= (e.clientX - pts[e.pointerId][0]) * 0.008;
+      cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + (e.clientY - pts[e.pointerId][1]) * 0.008));
+    }
+    pts[e.pointerId] = [e.clientX, e.clientY]; redraw();
+  });
+  function up(e) { delete pts[e.pointerId]; }
+  ring.addEventListener('pointerup', up); ring.addEventListener('pointercancel', up);
+  ring.addEventListener('wheel', function (e) { if (!ringMode.spiral) return; e.preventDefault(); cam.zoom = Math.max(0.4, Math.min(4, cam.zoom * Math.exp(-e.deltaY * 0.0015))); redraw(); }, { passive: false });
+  ring.addEventListener('dblclick', function () { if (!ringMode.spiral) return; camReset(); redraw(); });
+})();
 
 /* ── SHARED LAYOUT: the pulseblock and the staff use the same bar geometry ───────
    Both papers have the same width. A left gutter holds the voice names (and the clef);
@@ -548,20 +689,21 @@ function drawGrid() {
   if (!views.grid) return;
   var W = gridEl.clientWidth || 600, lay = layout(W), ch = 32, cw = lay.cw;
   if (document.body.classList.contains('fit')) {
-    var room = document.getElementById('gridPaper').clientHeight - 50;
-    ch = Math.max(16, Math.min(32, Math.floor((room - lay.lines * 50) / (lay.lines * used.length + 0.5))));
+    var room = document.getElementById('gridPaper').clientHeight - 8;
+    ch = Math.max(12, Math.min(32, Math.floor((room - lay.lines * 30) / (lay.lines * used.length + 0.5))));
   }
   var fs = Math.min(18, Math.round(ch * 0.62));
   var hasSplit = used.some(function (v) { return v.group === 'pitched'; }) && used.some(function (v) { return v.group === 'atonal'; });
   var rowsH = used.length * ch + (hasSplit ? 14 : 0);
-  var lineH = rowsH + 50;
+  var compact = document.body.classList.contains('fit');
+  var lineH = rowsH + (compact ? 30 : 50);
   var svg = el('svg', { width: W, height: lay.lines * lineH + 6, viewBox: '0 0 ' + W + ' ' + (lay.lines * lineH + 6) }, gridEl);
   var rowY = [], y0 = 0;
   used.forEach(function (v, i) { if (hasSplit && i > 0 && used[i - 1].group !== v.group) y0 += 14; rowY.push(y0); y0 += ch; });
   var beatStarts = {}, acc = 0; L.group.forEach(function (g) { beatStarts[acc] = 1; acc += g; });
   gridGeom = { lay: lay };
   for (var ln = 0; ln < lay.lines; ln++) {
-    var top = ln * lineH + 24, g = el('g', {}, svg);
+    var top = ln * lineH + (compact ? 26 : 24), g = el('g', {}, svg);
     used.forEach(function (v, i) {
       var t = el('text', { x: GUTTER - 14, y: top + rowY[i] + ch * 0.68, 'text-anchor': 'end', 'font-size': fs,
         'font-family': 'IBM Plex Sans, sans-serif', fill: muted[v.id] ? '#bbb' : '#111', class: 'vlabel' }, g);
@@ -582,7 +724,7 @@ function drawGrid() {
       var bar = ln * lay.per + bi + 1;
       for (var p = 1; p <= PPB; p++) {
         var x = barX(bi, lay) + (p - 1) * cw, k = subdivOf(bar, p);
-        var pn = el('text', { x: x + cw / 2, y: top - 8, 'text-anchor': 'middle', 'font-size': 13, fill: beatStarts[p - 1] ? '#555' : '#aaa',
+        var pn = el('text', { x: x + cw / 2 + (compact && p === 1 ? 0 : 0), y: top - 4, 'text-anchor': 'middle', 'font-size': compact ? 11 : 13, fill: beatStarts[p - 1] ? '#555' : '#aaa',
           'font-family': 'IBM Plex Mono, monospace' }, g); pn.textContent = p;
         used.forEach(function (v, i) {
           var yy = top + rowY[i];
@@ -599,8 +741,9 @@ function drawGrid() {
       }
       var bx = barX(bi, lay);
       el('line', { x1: bx, y1: top - 16, x2: bx, y2: top + rowsH + 8, stroke: '#111', 'stroke-width': 2.2 }, g);
-      var bn = el('text', { x: bx + 3, y: top + rowsH + 24, 'font-size': 13, fill: '#777', 'font-family': 'IBM Plex Mono, monospace' }, g);
-      bn.textContent = 'bar ' + barLabel(bar);
+      var bn = el('text', { x: bx + 3, y: compact ? top - 4 : top + rowsH + 24, 'font-size': compact ? 10 : 13, fill: '#777', 'font-family': 'IBM Plex Mono, monospace' }, g);
+      bn.textContent = compact ? '' : 'bar ' + barLabel(bar);
+      if (compact) { var bt = el('text', { x: bx + 4, y: top - 16, 'font-size': 10, fill: '#999', 'font-family': 'IBM Plex Mono, monospace' }, g); bt.textContent = 'bar ' + barLabel(bar); }
     }
     var ex = barX(lineBars, lay);
     el('line', { x1: ex, y1: top - 16, x2: ex, y2: top + rowsH + 8, stroke: '#111', 'stroke-width': 2.2 }, g);
@@ -661,15 +804,20 @@ function drawStaff() {
   Array.prototype.slice.call(staffEl.querySelectorAll('svg, div.vf')).forEach(function (s) { s.remove(); });
   staffBars = [];
   if (!views.staff) return;
-  var W = staffEl.clientWidth || 600, lay = layout(W), lineH = 112;
+  var W = staffEl.clientWidth || 600, lay = layout(W), lineH = 112, contentH = lay.lines * lineH + 4, sc = 1;
+  if (document.body.classList.contains('fit')) {
+    var room = document.getElementById('staffPaper').clientHeight - 8;
+    sc = Math.max(0.4, Math.min(1.25, room / contentH));
+  }
   var div = document.createElement('div'); div.className = 'vf'; staffEl.appendChild(div);
-  var ren = new VF.Renderer(div, VF.Renderer.Backends.SVG); ren.resize(W, lay.lines * lineH + 4);
-  var ctx = ren.getContext();
+  var ren = new VF.Renderer(div, VF.Renderer.Backends.SVG); ren.resize(W, Math.ceil(contentH * sc));
+  var ctx = ren.getContext(); ctx.scale(sc, sc);
+  /* drawing happens in units 1/sc of the screen, so screen positions still match the pulseblock */
   for (var ln = 0; ln < lay.lines; ln++) {
     var y = ln * lineH + 18, lineBars = Math.min(lay.per, L.bars - ln * lay.per);
     for (var bi = 0; bi < lineBars; bi++) {
-      var bar = ln * lay.per + bi + 1, x0 = barX(bi, lay);
-      var sx = bi === 0 ? 6 : x0, st = new VF.Stave(sx, y, x0 + lay.barW - sx);
+      var bar = ln * lay.per + bi + 1, x0 = barX(bi, lay) / sc, bw = lay.barW / sc, cwv = lay.cw / sc;
+      var sx = bi === 0 ? 6 / sc : x0, st = new VF.Stave(sx, y, x0 + bw - sx);
       if (bi === 0) st.addClef('percussion');
       if (bar === 1) st.addTimeSignature(L.meter[0] + '/' + L.meter[1]);
       if (bar === 1) st.setBegBarType(VF.Barline.type.REPEAT_BEGIN);
@@ -681,18 +829,18 @@ function drawStaff() {
       voice.addTickables(notes);
       var groups = L.group.map(function (g) { return new VF.Fraction(g, L.pulse); });
       var beams = VF.Beam.generateBeams(notes, { groups: groups, maintain_stem_directions: true });
-      new VF.Formatter().joinVoices([voice]).format([voice], lay.barW - 10);
+      new VF.Formatter().joinVoices([voice]).format([voice], bw - 10);
       /* put every note in the middle of its pulse cell, so the staff and the pulseblock line up */
       items.forEach(function (o) {
         var whole = Math.floor(o.at + 1e-9), k = subdivOf(bar, whole + 1);
-        var left = x0 + (o.at + 0.5 / k) * lay.cw - o.n.getGlyphWidth() / 2, tc = o.n.getTickContext();
+        var left = x0 + (o.at + 0.5 / k) * cwv - o.n.getGlyphWidth() / 2, tc = o.n.getTickContext();
         o.n.setStave(st);
         tc.setX(left - st.getNoteStartX());
         tc.setX(tc.getX() + (left - o.n.getAbsoluteX()));
       });
       voice.draw(ctx, st);
       beams.forEach(function (b) { b.setContext(ctx).draw(); });
-      staffBars.push({ x0: x0, x1: x0 + lay.barW, y: st.getYForLine(0) - 6, h: st.getYForLine(4) - st.getYForLine(0) + 12 });
+      staffBars.push({ x0: x0 * sc, x1: (x0 + bw) * sc, y: (st.getYForLine(0) - 6) * sc, h: (st.getYForLine(4) - st.getYForLine(0) + 12) * sc });
     }
   }
 }
@@ -807,17 +955,26 @@ function setMode(m) { voiceMode = m; localStorage.setItem('rf.mode', m); loadSte
 function fitLayout() {
   var fit = window.innerWidth >= 960 && window.innerHeight >= 600, m = document.getElementById('main'), rb = document.getElementById('ringbox');
   document.body.classList.toggle('fit', fit);
-  if (!fit) { m.style.height = ''; rb.style.width = rb.style.height = ''; return; }
+  var papers = [document.getElementById('staffPaper'), document.getElementById('gridPaper')];
+  if (!fit) { m.style.height = ''; rb.style.width = rb.style.height = ''; papers.forEach(function (p) { p.style.height = ''; }); return; }
   var avail = window.innerHeight - document.querySelector('.header').offsetHeight - document.querySelector('.toolbar').offsetHeight;
-  var lowerOn = views.staff || views.grid, topH = Math.floor(lowerOn ? avail * 0.5 : avail);
-  m.style.height = topH + 'px';
+  var lowerOn = views.staff || views.grid, topOn = views.ring || views.guide;
+  var topH = topOn ? Math.floor(lowerOn ? avail * 2 / 3 : avail) : 0;
+  m.style.height = topH + 'px'; m.classList.toggle('hidden', !topOn);
   var side = Math.max(160, topH - 22);
+  if (!views.guide) side = Math.min(side, window.innerWidth - 44);
   rb.style.width = rb.style.height = side + 'px';
+  var lowerH = avail - topH - 10, shown = papers.filter(function (p, i) { return i === 0 ? views.staff : views.grid; });
+  var each = Math.floor((lowerH - 8 * (shown.length - 1)) / Math.max(1, shown.length));
+  shown.forEach(function (p) { p.style.height = each + 'px'; });
 }
 function applyViews() {
   var m = document.getElementById('main');
   m.classList.toggle('noring', !views.ring);
-  m.classList.toggle('ringonly', views.ring && !views.staff && !views.grid);
+  m.classList.toggle('noguide', !views.guide);
+  document.getElementById('vGuide').classList.toggle('on', views.guide);
+  document.getElementById('mBar').classList.toggle('on', ringMode.bar);
+  document.getElementById('mSpiral').classList.toggle('on', ringMode.spiral);
   document.getElementById('staffPaper').classList.toggle('hidden', !views.staff);
   document.getElementById('gridPaper').classList.toggle('hidden', !views.grid);
   document.getElementById('vRing').classList.toggle('on', views.ring);
@@ -831,6 +988,10 @@ function toggleView(k) {
 document.getElementById('vRing').onclick = function () { toggleView('ring'); };
 document.getElementById('vStaff').onclick = function () { toggleView('staff'); };
 document.getElementById('vGrid').onclick = function () { toggleView('grid'); };
+document.getElementById('vGuide').onclick = function () { toggleView('guide'); };
+function toggleRingMode(k) { ringMode[k] = !ringMode[k]; localStorage.setItem('rf.ringmode', JSON.stringify(ringMode)); applyViews(); drawRing(position()); }
+document.getElementById('mBar').onclick = function () { toggleRingMode('bar'); };
+document.getElementById('mSpiral').onclick = function () { toggleRingMode('spiral'); };
 function setRegion(a, b) {
   a = Math.max(1, Math.min(S.bars, a | 0)); b = Math.max(1, Math.min(S.bars, b | 0));
   if (b < a) { var t = a; a = b; b = t; }
