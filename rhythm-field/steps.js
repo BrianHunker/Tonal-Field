@@ -82,6 +82,14 @@
     h.push(['kick', 4, 3, 2]);                                // bar 4: the kick joins the first short, closing the phrase
     return h;
   }
+  function valzer() {
+    var h = [];
+    for (var b = 1; b <= 3; b++) h.push(['kick', b, 1, 2], ['hh', b, 1, 2], ['snare', b, 2, 2], ['hh', b, 2, 2], ['snare', b, 3, 2], ['hh', b, 3, 2]);
+    // bar 4: dotted-eighth + sixteenth on beat 1, then beat 3 a double-dotted eighth with a 64th-note drag into the repeat
+    h.push(['kick', 4, 1, 2], ['hh', 4, 1, 2], ['snare', 4, 1.75, 2], ['hh', 4, 1.75, 2], ['snare', 4, 2, 2], ['hh', 4, 2, 2],
+           ['snare', 4, 3, 2], ['hh', 4, 3, 2], ['snare', 4, 3.875, 1], ['snare', 4, 3.9375, 1]);
+    return h;
+  }
   function cajunTri() {
     var h = [];
     for (var b = 1; b <= 4; b++)
@@ -195,6 +203,33 @@
         ['Candelaria festivity recognized as Intangible Heritage — Andina', 'https://andina.pe/Ingles/noticia-candelaria-festivity-recognized-as-intangible-cultural-heritage-of-humanity-533136.aspx'],
         ['Rosendo Huirse — Wikipedia (es)', 'https://es.wikipedia.org/wiki/Rosendo_Huirse'], ['Música puneña en Fiestas Patrias — Sudaca', 'https://sudaca.pe/noticia/author/jorge-luis-tineo/'],
         ['Cástor Vera Solano and the Conjunto Orquestal Puno — PUCP thesis', 'https://tesis.pucp.edu.pe/bitstreams/c7399d4f-a172-4ab1-b679-211c4ea215f8/download']],
-      hits: huayno() }
+      hits: huayno() },
+    { n: 5, stage: 1, id: 'valzer', title: 'Valzer', origin: 'Italy', catalog: 'World',
+      meter: [3, 4], pulse: 4, group: [1, 1, 1], bars: 4, tempo: 168,
+      step: 'Three even beats: the first is low, the other two high. The cycle is now odd.',
+      listen: 'Kick on 1, snare on 2 and 3, the hi-hat on every beat: oom-pah-pah. Every rhythm so far divided by two; this one counts in threes, but its beats are still all equal. Bar 4 shows what the next steps will be made of: a dotted-eighth and sixteenth on beat 1, and on beat 3 a long note that ends in a two-stroke drag, a pickup into the repeat.',
+      kitNote: 'The liscio band\'s oom-pah-pah in kit form: double bass (kick) on 1, guitar and accordion chords (snare) on 2 and 3. The drag at the end of bar 4 is two 64th notes. Tempo ♩ 168 is a guess at a brisk liscio waltz; tap a recording to set it.',
+      history: [
+        '<b>The turning dance.</b> <i>Valzer</i> is the Italian spelling of the German <i>Walzer</i>, from <i>walzen</i>, "to turn" or "to roll". Around 1750 working people in Bavaria, Tyrol and Styria were dancing a couples\' turning dance by that name; it is close kin to the Ländler, a rowdy country dance in 3/4 with stamping and shouting. Some French writers tried to trace it to the 16th-century Italian volta, but there is no firm evidence linking the two. By the late 1700s it had spread through Europe, and Vienna made it its own.',
+        '<b>The scandal of the hold.</b> The Viennese waltz was the first ballroom dance danced in the closed hold, the partners facing and embracing, which every later couple dance took as its model. Before it, formal dancers at most held hands. The early waltz was not yet fully closed, but the turning embrace was shocking enough. In England the whiff of scandal only made it more popular.',
+        '<b>How it reached Italy.</b> As in the polka step, the waltz came to Italy through the north: with the bands of the French armies, then as part of the Austrian dance-hall repertoire. In Romagna it became one of the three dances of <i>liscio</i>, alongside polka and mazurka. Its best-known song is a waltz: Secondo Casadei composed <i>Romagna mia</i> in 1954, first calling it <i>Casetta mia</i>. It has sold some 8 million records, been played in 135 countries, and SIAE data put it among Italy\'s twenty most-played pieces for over 40 years.',
+        '<b>What the drum tells the dancer.</b> The waltz step is one step per beat, three per bar, turning. The kick marks the heavy first step of each bar and the two lighter snares the steps that complete it, so the loop shows where each bar starts. This is the first odd cycle in the sequence. Polka, two-step, tango and huayno all divide into twos; here the three beats are equal and nothing is subdivided. Bar 4\'s fill shows a device that will matter later: a long first note with a short one after it, then a pickup into 1, like the tango\'s buzz.'
+      ],
+      examples: [
+        { title: 'Romagna mia', artist: 'Secondo Casadei e la sua Orchestra; also Raoul Casadei', rec: 'composed and first recorded 1954', tempo: null, where: null,
+          note: 'The anthem of liscio and a waltz. Listen for the bass on 1 and the two chords after it: the loop\'s kick and snares.' },
+        { title: 'Ciao mare', artist: 'Raoul Casadei', rec: '1974, the Casadei orchestra\'s biggest hit', tempo: null, where: null,
+          note: 'A crowd-pleasing waltz from the liscio boom of the 1970s; on live recordings the audience claps along on the beat.' },
+        { title: 'Simpatia (Valzer)', artist: 'Raoul Casadei', rec: 'one of Raoul\'s best-known numbers', tempo: null, where: null,
+          note: 'A third Casadei waltz. Compare its tempo with Romagna mia: tap both.' }
+      ],
+      sources: [['Waltz — Wikipedia', 'https://en.wikipedia.com/wiki/Waltz'], ['Waltz (music) — Wikipedia', 'https://www.wikipedia.org/wiki/Waltz_music'],
+        ['Viennese waltz — Wikipedia', 'https://en.wikipedia.com/wiki/Viennese_waltz'], ['History of the waltz — National Geographic', 'https://www.nationalgeographic.com/history/history-magazine/article/history-waltz-dance-vienna'],
+        ['How the waltz conquered the world — Scottish Chamber Orchestra', 'https://sco.org.uk/news/how-the-waltz-conquered-the-world'],
+        ['The Ländler — Smithsonian Magazine', 'https://www.smithsonianmag.com/history/la-raza-a-complicated-history-180958736/'],
+        ['Le radici di Romagna mia — il Resto del Carlino', 'https://www.ilrestodelcarlino.it/cesena/cronaca/le-radici-di-romagna-mia-fa2362b7'],
+        ['Il ballo dei romagnoli — il Resto del Carlino', 'https://www.ilrestodelcarlino.it/speciali/140-anni/il-ballo-dei-romagnoli-un-820411f4'],
+        ['Raoul Casadei and Ciao mare — il Fatto Quotidiano', 'https://www.ilfattoquotidiano.it/2021/03/13/raoul-casadei-licona-del-folk-romagnolo-dal-leggendario-vai-col-liscio-cosi-la-tradizione-antica-e-diventata-pop/6132310/']],
+      hits: valzer() }
   ];
 })();

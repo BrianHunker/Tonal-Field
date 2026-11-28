@@ -181,7 +181,7 @@ body.fit .paper h3 span { display: none; }
 </section>
 
 <script src="vendor/vexflow-bravura.js?v=4.2.5"></script>
-<script src="steps.js?v=10"></script>
+<script src="steps.js?v=11"></script>
 <script>
 (function () {
 'use strict';
@@ -920,7 +920,7 @@ function moveGridHead(pos) {
 
 /* ── STANDARD NOTATION (VexFlow) ────────────────────────────────────────────── */
 var staffEl = document.getElementById('staff'), staffHead = document.getElementById('staffhead'), staffBars = [];
-var DUR = [[4, 'w'], [3, 'hd'], [2, 'h'], [1.5, 'qd'], [1, 'q'], [0.75, '8d'], [0.5, '8'], [0.375, '16d'], [0.25, '16'], [0.1875, '32d'], [0.125, '32'], [0.0625, '64']];
+var DUR = [[4, 'w'], [3, 'hd'], [2, 'h'], [1.5, 'qd'], [1, 'q'], [0.875, '8dd'], [0.75, '8d'], [0.5, '8'], [0.375, '16d'], [0.25, '16'], [0.1875, '32d'], [0.125, '32'], [0.0625, '64']];
 function fit(q) { for (var i = 0; i < DUR.length; i++) if (DUR[i][0] <= q + 1e-9) return DUR[i]; return null; }
 function lineOf(key) { var s = key.split('/'); return 'cdefgab'.indexOf(s[0]) + 7 * (+s[1]); }
 /* one bar → tickables, each with its start in pulses (0-based within the bar) */
@@ -948,7 +948,7 @@ function barTickables(VF, bar) {
       hs.forEach(function (h) { var k = VBY[h[0]].key; if (!seen[k]) { seen[k] = 1; keys.push(k); } if (h[3] === 3) accent = true; if (VBY[h[0]].tremolo) trem = VBY[h[0]].tremolo; });
       keys.sort(function (a, b) { return lineOf(a) - lineOf(b); });
       var n = new VF.StaveNote({ keys: keys, duration: d[1], clef: 'percussion', stem_direction: 1, auto_stem: false });
-      if (d[1].indexOf('d') > 0) VF.Dot.buildAndAttach([n], { all: true });
+      for (var nd = (d[1].match(/d/g) || []).length; nd > 0; nd--) VF.Dot.buildAndAttach([n], { all: true });
       if (accent) n.addModifier(new VF.Articulation('a>').setPosition(VF.Modifier.Position.ABOVE), 0);
       if (trem) n.addModifier(new VF.Tremolo(trem), 0);
       out.push({ n: n, at: t / TPP });
