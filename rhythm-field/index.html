@@ -48,6 +48,7 @@ label { color: var(--dim); font-size: 11px; display: inline-flex; align-items: c
 label output { font-family: var(--font-mono); color: var(--ink); min-width: 3.2em; }
 input[type=range] { width: 90px; accent-color: var(--gold); }
 .sep { width: 1px; height: 22px; background: #3a3a3a; }
+.odo { font-family: var(--font-mono); font-size: 12px; color: #f0e6b8; background: #111; border: 1px solid #3a3a3a; border-radius: 4px; padding: 4px 8px; min-width: 11.5em; text-align: center; }
 .stepnum { font-family: var(--font-mono); font-size: 12px; color: var(--ink); min-width: 8em; text-align: center; }
 #play { min-width: 74px; }
 
@@ -109,6 +110,8 @@ main.ringonly { grid-template-columns: minmax(320px, 820px) minmax(300px, 1fr); 
   <button id="play" title="Play / stop (space)">Play</button>
   <label>tempo <input type="range" id="tempo" min="40" max="240" step="1" value="116"><output id="tempoOut">♩ 116</output></label>
   <button id="countin" title="One bar of clicks before the loop starts">Count-in</button>
+  <span class="odo" id="odo" title="Time played and complete loops since the last reset">0:00 · 0 loops</span>
+  <button id="odoReset" title="Reset the counter">reset</button>
   <div class="sep"></div>
   <label>voices</label>
   <button id="modeAuth" title="The instruments the style is played on, where they differ from the kit">Authentic</button>
@@ -138,8 +141,8 @@ main.ringonly { grid-template-columns: minmax(320px, 820px) minmax(300px, 1fr); 
   </div>
 </main>
 
-<script src="vendor/vexflow-bravura.js"></script>
-<script src="steps.js"></script>
+<script src="vendor/vexflow-bravura.js?v=4.2.5"></script>
+<script src="steps.js?v=2"></script>
 <script>
 (function () {
 'use strict';
@@ -273,6 +276,7 @@ function strike(id, vel, when) {
 }
 
 /* ── TRANSPORT ──────────────────────────────────────────────────────────────── */
+var odoTime = 0, odoLoops = 0, odoTick = 0;   // counter: seconds and loops banked before the current run
 var playing = false, startTime = 0, events = [], nextI = 0, cycle = 0, timer = null, countIn = false;
 function buildEvents() {
   events = L.hits.map(function (h) { return { v: h[0], f: frac(h[1], h[2]), vel: h[3] || 2 }; })
@@ -298,17 +302,35 @@ function start() {
   });
 }
 function stop() {
+  bankOdo();
   playing = false; clearInterval(timer); timer = null;
   openHH.forEach(function (o) { try { o.g.gain.setTargetAtTime(0, AC.currentTime, 0.02); } catch (e) {} }); openHH = [];
   document.getElementById('play').textContent = 'Play'; document.getElementById('play').classList.remove('on');
   draw(-1);
 }
 function setTempo(t) {
-  if (playing) {   // keep the phase of the loop when the tempo moves
-    var now = AC.currentTime, cycles = (now - startTime) / loopSeconds();
+  if (playing) {   // keep the phase of the loop when the tempo moves; the counter keeps counting
+    var now = AC.currentTime, cycles = (now - startTime) / loopSeconds(), sec = now - startTime;
     tempo = t; startTime = now - cycles * loopSeconds();
+    odoTime += sec - (now - startTime);
   } else tempo = t;
   document.getElementById('tempoOut').textContent = '♩ ' + t;
+}
+function runCycles() { return playing && AC ? Math.max(0, (AC.currentTime - startTime) / loopSeconds()) : 0; }
+function runSeconds() { return playing && AC ? Math.max(0, AC.currentTime - startTime) : 0; }
+function bankOdo() { if (!playing) return; odoTime += runSeconds(); odoLoops += runCycles(); }
+function showOdo() {
+  var t = odoTime + runSeconds(), m = Math.floor(t / 60), sec = Math.floor(t % 60);
+  var n = Math.floor(odoLoops + runCycles() + 1e-9);
+  document.getElementById('odo').textContent = m + ':' + (sec < 10 ? '0' : '') + sec + ' · ' + n + (n === 1 ? ' loop' : ' loops');
+}
+function resetOdo() {
+  odoTime = 0; odoLoops = 0;
+  if (playing && AC) {   // restart the count from now without disturbing the loop's phase
+    var c = runCycles(), sec = runSeconds();
+    odoTime = -sec; odoLoops = -c;
+  }
+  showOdo();
 }
 function position() {   // 0..1 through the loop, or -1 when stopped / counting in
   if (!playing) return -1;
@@ -666,7 +688,7 @@ function drawCard() {
 /* ── LOAD A STEP ────────────────────────────────────────────────────────────── */
 function loadStep(i, keepState) {
   var was = playing; if (playing) stop();
-  if (S !== STEPS[i]) region = null;
+  if (S !== STEPS[i]) { region = null; odoTime = 0; odoLoops = 0; showOdo(); }
   stepIx = i; S = STEPS[i]; localStorage.setItem('rf.step', S.n);
   var full = S;
   if (voiceMode === 'authentic' && S.authentic) {
@@ -727,6 +749,7 @@ function setRegion(a, b) {
 }
 document.getElementById('barFrom').onchange = function () { setRegion(+this.value, +document.getElementById('barTo').value); };
 document.getElementById('barTo').onchange = function () { setRegion(+document.getElementById('barFrom').value, +this.value); };
+document.getElementById('odoReset').onclick = resetOdo;
 document.getElementById('barAll').onclick = function () { setRegion(1, S.bars); };
 document.getElementById('modeAuth').onclick = function () { setMode('authentic'); };
 document.getElementById('modeKit').onclick = function () { setMode('kit'); };
@@ -736,7 +759,7 @@ document.addEventListener('keydown', function (e) {
 });
 var rt = null;
 window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { sizeRing(); drawGrid(); drawStaff(); draw(position()); }, 120); });
-(function frame() { if (playing) draw(position()); requestAnimationFrame(frame); })();
+(function frame() { if (playing) { draw(position()); showOdo(); } requestAnimationFrame(frame); })();
 loadStep(stepIx);
 })();
 </script>
