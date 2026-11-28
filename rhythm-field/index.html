@@ -90,6 +90,11 @@ table.read td.x { font-family: var(--font-mono); color: var(--dim); font-size: 1
 .history .hhead { font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
 .history p { font-size: 18px; line-height: 1.55; color: #cfccc0; margin-bottom: 10px; }
 .history b { color: #ece6cf; font-weight: 500; }
+.examples ol { margin: 0 0 4px 22px; padding: 0; }
+.examples li { font-size: 18px; line-height: 1.5; color: #cfccc0; margin-bottom: 12px; }
+.examples .exmeta { font-size: 15px; color: var(--dim); }
+.examples .exnote { font-size: 17px; }
+.examples a.spot { font-size: 13px; color: #1db954; border: 1px solid #1db95466; border-radius: 3px; padding: 0 5px; margin-left: 6px; text-decoration: none; vertical-align: 2px; }
 .hsrc { font-size: 14px; color: #8a8a86; line-height: 1.6; }
 .hsrc a { color: #b8ab72; }
 .next-hint { font-size: 16px; color: var(--dim); margin-top: 10px; }
@@ -172,7 +177,7 @@ body.fit .paper h3 span { display: none; }
 </section>
 
 <script src="vendor/vexflow-bravura.js?v=4.2.5"></script>
-<script src="steps.js?v=6"></script>
+<script src="steps.js?v=7"></script>
 <script>
 (function () {
 'use strict';
@@ -905,6 +910,14 @@ function drawCard() {
   h += '<div class="meta">' + L.meter[0] + '/' + L.meter[1] + ' · ' + L.bars + ' bars · pulse = 1/' + L.pulse + ' · ' + PPB + ' pulses per bar, grouped ' + L.group.join('+') + ' · DrumGenius: ' + L.catalog + '</div>';
   h += '<div class="steptext"><b style="font-weight:500;color:#f0e6b8">The step.</b> ' + L.step + '</div>';
   if (L.listen) h += '<div class="listen">' + L.listen + '</div>';
+  if (S.examples) {
+    h += '<div class="history examples"><div class="hhead">Hear it</div><ol>' + S.examples.map(function (x) {
+      var q = encodeURIComponent(x.title + ' ' + x.artist.split(',')[0]);
+      return '<li><b>' + x.title + '</b> — ' + x.artist + ' <a class="spot" href="https://open.spotify.com/search/' + q + '" target="_blank" rel="noopener">Spotify</a>'
+        + '<div class="exmeta">' + x.rec + ' · ' + (x.tempo ? 'tempo ' + x.tempo : 'tempo not measured') + ' · ' + (x.where || 'the whole track is this dance') + '</div>'
+        + '<div class="exnote">' + x.note + '</div></li>';
+    }).join('') + '</ol></div>';
+  }
   if (S.history) {
     h += '<div class="history"><div class="hhead">History</div>' + S.history.map(function (p) { return '<p>' + p + '</p>'; }).join('');
     if (S.sources) h += '<div class="hsrc">Sources: ' + S.sources.map(function (x) { return '<a href="' + x[1] + '" target="_blank" rel="noopener">' + x[0] + '</a>'; }).join(' · ') + '</div>';
