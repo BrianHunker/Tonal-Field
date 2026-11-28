@@ -613,7 +613,7 @@ function drawTorus(pos) {
     cells[i].forEach(function (c) {
       var P = project(torusPoint(c.f0, rad[i], Rm), W, H);
       var lit = pos >= 0 && ((pos - c.f0 + 1) % 1) < glow;
-      items.push({ z: P.depth - 1e-3, t: 'hit', p: P, col: cellColor(v, c, lit), lit: lit, dim: dimBar(c.f0), w: (c.f1 - c.f0) * N });
+      items.push({ z: P.depth - 1e-3, t: 'hit', p: P, col: cellColor(v, c, lit), lit: lit, dim: dimBar(c.f0), w: (c.f1 - c.f0) * N, mk: markOf(v), acc: c.vel === 3 });
     });
   });
   // bar numbers just outside each downbeat
@@ -639,7 +639,7 @@ function drawTorus(pos) {
     else if (it.t === 'slice') { ctx.beginPath(); ctx.moveTo(it.a.x, it.a.y); ctx.lineTo(it.b.x, it.b.y); ctx.strokeStyle = '#3d3c38'; ctx.lineWidth = 1 * d; ctx.stroke(); }
     else if (it.t === 'axis') { ctx.beginPath(); ctx.moveTo(it.a.x, it.a.y); ctx.lineTo(it.b.x, it.b.y); ctx.strokeStyle = '#2c2c2a'; ctx.lineWidth = 1 * d; ctx.stroke(); }
     else if (it.t === 'cell') { ctx.beginPath(); ctx.arc(it.p.x, it.p.y, Math.max(1, 0.012 * it.p.s), 0, 7); ctx.fillStyle = '#3a3a37'; ctx.fill(); }
-    else if (it.t === 'hit') { ctx.beginPath(); ctx.arc(it.p.x, it.p.y, Math.max(2, (it.lit ? 0.05 : 0.036) * it.p.s * Math.min(1, 0.55 + 0.45 * it.w)), 0, 7); ctx.fillStyle = it.col; ctx.fill(); }
+    else if (it.t === 'hit') drawMark(ctx, it.mk, it.p.x, it.p.y, Math.max(3, (it.lit ? 0.05 : 0.04) * it.p.s * Math.min(1, 0.55 + 0.45 * it.w) * (it.acc ? 1.25 : 1)), it.col, d);
     else if (it.t === 'label') { ctx.fillStyle = '#9a988e'; ctx.font = Math.min(15 * d, W * 0.03) + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(it.s, it.p.x, it.p.y); }
     else if (it.t === 'head') { ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.moveTo(it.a.x, it.a.y); ctx.lineTo(it.b.x, it.b.y); ctx.strokeStyle = '#d8c878'; ctx.lineWidth = 2 * d; ctx.stroke(); }
     else if (it.t === 'dot') { ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(it.p.x, it.p.y, Math.max(2, 0.018 * it.p.s), 0, 7); ctx.strokeStyle = '#f2d55e'; ctx.lineWidth = 1.5 * d; ctx.stroke(); }
@@ -648,6 +648,50 @@ function drawTorus(pos) {
   ctx.fillStyle = '#8a8a86'; ctx.font = Math.min(15 * d, W * 0.03) + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   var gp = pos >= 0 ? Math.floor(pos * N + 1e-9) : -1;
   ctx.fillText(L.meter[0] + '/' + L.meter[1] + (gp >= 0 ? ' · bar ' + barLabel(Math.floor(gp / PPB) + 1) + ' · ' + ((gp % PPB) + 1) : ' · ' + L.bars + ' bars'), 10 * d, 10 * d);
+  drawMarkLegend(ctx, W, d);
+}
+/* VOICE MARKS: in the spiral views every voice has its own shape, borrowed from its notehead
+   family (filled heads for drums, x heads for cymbals and hi-hat, triangles for toms and bells),
+   so colour stays free to show the g(x) field. Accented strokes are drawn a size larger. */
+var MARKS = { kick: 'disc', snare: 'square', buzz: 'buzz', xstick: 'plus', rimshot: 'squareO', hh: 'x', hhopen: 'ox', hhfoot: 'xs', hhsplash: 'oxs',
+  ride: 'diamond', bell: 'diamondO', crash: 'star', htom: 'tri', ltom: 'tri', ftom: 'triB', cowbell: 'triDown', tri: 'triO', trimute: 'triDot' };
+function markOf(v) { return MARKS[v.id] || 'disc'; }
+function drawMark(ctx, mk, x, y, r, col, d) {
+  ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.2 * d, r * 0.28); ctx.lineCap = 'round';
+  var poly = function (pts, fill) { ctx.beginPath(); pts.forEach(function (q, i) { i ? ctx.lineTo(x + q[0] * r, y + q[1] * r) : ctx.moveTo(x + q[0] * r, y + q[1] * r); }); ctx.closePath(); fill ? ctx.fill() : ctx.stroke(); };
+  var X = function (k) { ctx.beginPath(); ctx.moveTo(x - k * r, y - k * r); ctx.lineTo(x + k * r, y + k * r); ctx.moveTo(x + k * r, y - k * r); ctx.lineTo(x - k * r, y + k * r); ctx.stroke(); };
+  var O = function (k) { ctx.beginPath(); ctx.arc(x, y, k * r, 0, 7); ctx.stroke(); };
+  switch (mk) {
+    case 'disc': ctx.beginPath(); ctx.arc(x, y, r * 1.1, 0, 7); ctx.fill(); break;
+    case 'square': poly([[-.85, -.85], [.85, -.85], [.85, .85], [-.85, .85]], true); break;
+    case 'squareO': poly([[-.85, -.85], [.85, -.85], [.85, .85], [-.85, .85]], false); break;
+    case 'buzz': poly([[-.85, -.85], [.85, -.85], [.85, .85], [-.85, .85]], true);
+      ctx.save(); ctx.strokeStyle = '#000'; ctx.lineWidth = Math.max(1, r * 0.18);
+      [-.45, 0, .45].forEach(function (o) { ctx.beginPath(); ctx.moveTo(x - .6 * r, y + o * r + .2 * r); ctx.lineTo(x + .6 * r, y + o * r - .2 * r); ctx.stroke(); }); ctx.restore(); break;
+    case 'plus': ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.moveTo(x, y - r); ctx.lineTo(x, y + r); ctx.stroke(); break;
+    case 'x': X(.8); break;
+    case 'xs': X(.55); break;
+    case 'ox': X(.6); O(1); break;
+    case 'oxs': X(.45); O(.75); break;
+    case 'diamond': poly([[0, -1.1], [1, 0], [0, 1.1], [-1, 0]], true); break;
+    case 'diamondO': poly([[0, -1.1], [1, 0], [0, 1.1], [-1, 0]], false); break;
+    case 'tri': poly([[0, -1.05], [1, .8], [-1, .8]], true); break;
+    case 'triB': poly([[0, -1.25], [1.2, .95], [-1.2, .95]], true); break;
+    case 'triDown': poly([[0, 1.05], [1, -.8], [-1, -.8]], true); break;
+    case 'triO': poly([[0, -1.05], [1, .8], [-1, .8]], false); break;
+    case 'triDot': poly([[0, -1.05], [1, .8], [-1, .8]], false); ctx.beginPath(); ctx.arc(x, y + .15 * r, .3 * r, 0, 7); ctx.fill(); break;
+    case 'star': ctx.beginPath(); for (var k = 0; k < 10; k++) { var a = Math.PI * k / 5 - Math.PI / 2, rr = k % 2 ? .45 : 1.15; k ? ctx.lineTo(x + rr * r * Math.cos(a), y + rr * r * Math.sin(a)) : ctx.moveTo(x + rr * r * Math.cos(a), y + rr * r * Math.sin(a)); } ctx.closePath(); ctx.fill(); break;
+    default: ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  }
+}
+function drawMarkLegend(ctx, W, d) {
+  var fs = Math.min(13 * d, W * 0.026), lh = fs * 1.5, y = 10 * d + fs * 0.5;
+  ctx.globalAlpha = 1; ctx.font = fs + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  used.forEach(function (v) {
+    ctx.fillStyle = '#a8a69c'; ctx.fillText(v.label, W - 10 * d - fs * 1.6, y);
+    drawMark(ctx, markOf(v), W - 10 * d - fs * 0.6, y, fs * 0.42, '#d8d5c8', d);
+    y += lh;
+  });
 }
 function drawTunnel(pos) {
   var W = ring.width, H = ring.height, ctx = rctx, d = window.devicePixelRatio || 1;
@@ -692,7 +736,7 @@ function drawTunnel(pos) {
     cells[i].forEach(function (c) {
       var dt = (c.f0 * B - nowB); dt = ((dt % B) + B) % B; if (dt > B - behind) dt -= B;
       var lit = pos >= 0 && ((pos - c.f0 + 1) % 1) < glow;
-      for (; dt <= ahead; dt += B) items.push({ dt: dt, t: 'hit', p: pt(rf[i], dt), col: cellColor(v, c, lit && dt < 0.05), lit: lit && dt < 0.05, w: (c.f1 - c.f0) * N });
+      for (; dt <= ahead; dt += B) items.push({ dt: dt, t: 'hit', p: pt(rf[i], dt), col: cellColor(v, c, lit && dt < 0.05), lit: lit && dt < 0.05, w: (c.f1 - c.f0) * N, mk: markOf(v), acc: c.vel === 3 });
     });
   });
   items.sort(function (x, y) { return y.dt - x.dt; });   // far first
@@ -702,7 +746,7 @@ function drawTunnel(pos) {
     else if (it.t === 'rim') { ctx.beginPath(); ctx.arc(cx, cy, it.r * 1.02, 0, 7); ctx.strokeStyle = '#3f3e3a'; ctx.lineWidth = 1 * d; ctx.stroke();
       ctx.fillStyle = '#9a988e'; ctx.font = Math.max(9 * d, Math.min(15 * d, W * 0.03) * Math.min(1, it.r / Rn)) + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'left'; ctx.fillText('bar ' + it.lab, cx + 8 * d, cy - it.r * 1.02 - 9 * d * Math.min(1, it.r / Rn)); ctx.textAlign = 'center'; }
     else if (it.t === 'cell') { ctx.beginPath(); ctx.arc(it.p.x, it.p.y, Math.max(0.8, 2.2 * it.p.s * d), 0, 7); ctx.fillStyle = '#44443f'; ctx.fill(); }
-    else if (it.t === 'hit') { ctx.beginPath(); ctx.arc(it.p.x, it.p.y, Math.max(1.5, (it.lit ? 11 : 8) * d * it.p.s * Math.min(1, 0.55 + 0.45 * it.w)), 0, 7); ctx.fillStyle = it.col; ctx.fill(); }
+    else if (it.t === 'hit') drawMark(ctx, it.mk, it.p.x, it.p.y, Math.max(2.5, (it.lit ? 12 : 9) * d * it.p.s * Math.min(1, 0.55 + 0.45 * it.w) * (it.acc ? 1.25 : 1)), it.col, d);
   });
   // NOW: the hand on the near rim
   ctx.globalAlpha = 1;
@@ -713,6 +757,7 @@ function drawTunnel(pos) {
   ctx.fillStyle = '#8a8a86'; ctx.font = Math.min(15 * d, W * 0.03) + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   var gp = pos >= 0 ? Math.floor(pos * N + 1e-9) : -1;
   ctx.fillText(L.meter[0] + '/' + L.meter[1] + (gp >= 0 ? ' · bar ' + barLabel(Math.floor(gp / PPB) + 1) + ' · ' + ((gp % PPB) + 1) : ' · ' + B + ' bars'), 10 * d, 10 * d);
+  drawMarkLegend(ctx, W, d);
 }
 (function orbit() {
   var drag = null, pts = {};
