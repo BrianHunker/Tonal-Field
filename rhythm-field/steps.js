@@ -64,6 +64,15 @@
     h.push(['snare', 4, 8.5, 2]);
     return h;
   }
+  function tango() {
+    var h = [];
+    for (var b = 1; b <= 2; b++) {
+      [1, 3, 5, 7].forEach(function (p) { h.push(['snare', b, p, 2], ['kick', b, p, 2]); });
+      h.push(['buzz', b, 8, 3], ['hhsplash', b, 8, 2]);
+    }
+    h.push(['hhfoot', 1, 1, 1], ['hhfoot', 2, 1, 2]);   // bar 1's foot is in brackets in the score: it closes the splash only on the repeat
+    return h;
+  }
   function cajunTri() {
     var h = [];
     for (var b = 1; b <= 4; b++)
@@ -121,6 +130,35 @@
         ['Bayou Teche and the Acadians — The Historic New Orleans Collection', 'https://www.hnoc.org/node/1753'], ['Cajun music — Wikipedia', 'https://en.wikipedia.org/wiki/Cajun_music'],
         ['Cajun accordion — Wikipedia', 'https://en.wikipedia.org/wiki/Cajun_accordion'], ['Cajun & Creole instruments: the triangle — Lafayette Travel', 'https://www.lafayettetravel.com/blog/stories/post/cajun-creole-instruments-triangle/'],
         ['Smithsonian Folklife Festival 1983: Cajun music', 'https://folklife-media.si.edu/docs/festival/program-book-articles/FESTBK1983_15.pdf']],
-      hits: cajun() }
+      hits: cajun() },
+    { n: 3, stage: 1, id: 'tango', title: 'Tango', origin: 'Argentina', catalog: 'World',
+      meter: [4, 4], pulse: 8, group: [2, 2, 2, 2], bars: 2, tempo: 120,
+      step: 'Four even quarters plus a buzzed pickup into 1: the cycle\'s end shapes its start.',
+      listen: 'Kick and snare together on all four beats: the eighth level is gone, except once. On the last eighth of each bar an accented buzz roll leans into the next downbeat, and the hi-hat foot splashes open with it and is clamped shut on 1. The beat is even; the bar is not. It has a lean, and it falls forward onto 1.',
+      kitNote: 'A tango orchestra has no drummer; this loop translates it for kit. The quarters are the marcato, double bass and piano marking every beat; the buzzed, accented last eighth stands for the arrastre, the drag the bass and bandoneón make into the beat. Bar 1\'s hi-hat foot is in brackets in the score because it only closes a splash on the repeat. Default tempo ♩ 120 is one walking step per half note, 60 a minute.',
+      history: [
+        '<b>The name nobody can prove.</b> The word <i>tango</i> seems to have entered Argentine use in the 1890s, and its origin is still argued. The leading theories point to Africa: a Niger–Congo word, or Yoruba <i>Shangó</i>, god of thunder, worn down in the Americas. Others say it came from an Andalusian music already called <i>tango</i>, or that porteños mispronounced <i>tambor</i>, "drum". What is not in doubt is where it grew: the working-class port districts on both banks of the Río de la Plata, Buenos Aires and Montevideo, out of the Cuban habanera, the Argentine milonga and the Afro-Uruguayan candombe.',
+        '<b>Immigrants, the bandoneón, and Paris.</b> Between 1870 and 1930 Argentina\'s farm boom drew some seven million immigrants, and tango grew in the brothels, bars and tenements where they mixed with Afro-Argentines and creoles. Around 1870 the bandoneón, a German button concertina built for church music, arrived and became tango\'s voice. The Buenos Aires elite despised the dance until Paris adopted it: 1913 was the year of <i>tangomania</i>, with "two hundred thousand Parisians" said to care about nothing else. <i>La Nación</i> declared that year that accepting it as Argentine because Paris said so would be "despicable servility"; four years later upper-class young men in Buenos Aires were taking lessons.',
+        '<b>How the band makes the beat.</b> The rhythm section is double bass and piano, the piano\'s left hand doubling the bass. The plainest accompaniment, <i>marcato in 4</i>, puts a quarter note on every beat: exactly the kick and snare here. Its signature colour is the <i>arrastre</i> (drag): the beat is lengthened, starting quietly and accelerating to a crescendo. Tango calls the sound <i>zhum</i>, written <i>yum</i>. A bandoneonist keys the note before opening the bellows, then opens faster and faster to a sudden stop; a string player sets the bow on the string first, then speeds it up. The buzz roll on the last eighth is a drummer\'s way of making that swell land on the downbeat.',
+        '<b>Is it an instruction to the dancers?</b> Yes, more directly than the triangle\'s. Tango is a walking dance, about one step a second (half note = 60), and the double bass\'s low notes are the beats the dancers walk on. Tango teachers say the arrastre changes how the weight rolls across the foot: the drag tells you the step is coming and how to arrive. In 1946 Osvaldo Pugliese built his anthem <i>La yumba</i> on it: strong dragged chords on 1 and 3, lighter ones on 2 and 4. He said he took the word from Afro-Argentine musicians, for whom <i>yumba</i> meant "dance!" in Kikongo, and that the relentless rhythm came from the sound of metalworking.'
+      ],
+      examples: [
+        { title: 'Bahía Blanca', artist: 'Carlos Di Sarli y su Orquesta Típica', rec: '1957', tempo: '♩ ≈ 112 (≈ 56 walking steps a minute)', where: null,
+          note: 'The smooth end of the Golden Age, slower than the loop\'s default. Find the bass marking every beat under the strings: the marcato in 4.' },
+        { title: 'Pensalo bien', artist: 'Juan D\'Arienzo y su Orquesta Típica, Alberto Echagüe', rec: '1938', tempo: '♩ ≈ 136 (≈ 68 walking steps a minute)', where: null,
+          note: 'D\'Arienzo, "king of the beat": staccato, driving, faster than the loop. The same number of beats as Bahía Blanca, but about 30 seconds shorter.' },
+        { title: 'La yumba', artist: 'Osvaldo Pugliese y su Orquesta Típica', rec: 'recorded 21 August 1946', tempo: null, where: null,
+          note: 'The arrastre made into a groove: dragged chords on 1 and 3, lighter on 2 and 4. Compare it with the loop, which drags only into the bar\'s 1.' }
+      ],
+      sources: [['Tango — Wikipedia', 'https://en.wikipedia.org/wiki/Tango'], ['History of the tango — Wikipedia', 'https://en.wikipedia.com/wiki/History_of_tango'],
+        ['Sensual and scandalous: how tango took the world by storm — National Geographic', 'https://www.nationalgeographic.com/premium/article/tango-birth-origins-dance-ballroom-buenos-aires-argentina'],
+        ['Tangomania in Paris — Cambridge Core', 'https://www.cambridge.org/core/product/319F143BF6A23EB9EC1EAE9995C969BC/core-reader'],
+        ['Accompaniment glossary (marcato, yumba) — Leiden University', 'https://scholarlypublications.universiteitleiden.nl/access/item%3A2930760/view'],
+        ['Listening to tango dance music: a beginner\'s guide — Todo Tango', 'https://www.todotango.com/english/history/chronicle/448/listening-to-tango-dance-music-a-beginners-guide/'],
+        ['What makes Golden Age tango so great for dancing (tempos) — Paul Lohman', 'https://paullohman.com/what-make-golden-age-tango-music-so-great-for-dancing/'],
+        ['Structure of the music — Tangology 101', 'https://www.tangology101.com/main.cfm/tagname/Structure of the Music/id/7'],
+        ['La yumba — Wikipedia', 'https://en.wikipedia.org/wiki/La_yumba'], ['Osvaldo Pugliese and La Yumba — Tangology 101', 'https://tangology101.com/main.cfm/id/63'],
+        ['Pugliese–Lefcovich discography (La Yumba, 21-08-1946) — Tangoteca', 'https://tangoteca.all2all.org/Pugliese-Lefcovich/index.html']],
+      hits: tango() }
   ];
 })();

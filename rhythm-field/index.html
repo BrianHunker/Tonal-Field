@@ -140,6 +140,7 @@ body.fit .paper h3 span { display: none; }
   <div class="sep"></div>
   <button id="play" title="Play / stop (space)">Play</button>
   <label>tempo <input type="range" id="tempo" min="40" max="240" step="1" value="116"><output id="tempoOut">♩ 116</output></label>
+  <button id="tap" title="Tap the beat (quarter note) a few times to set the tempo — or press T">Tap</button>
   <button id="ramp" title="Glide from half to double the default tempo over the set duration, then back down over the same time, and again">Ramp</button>
   <label><input type="number" id="rampMin" min="0.5" max="120" step="0.5" value="5"> min</label>
   <button id="countin" title="One bar of clicks before the loop starts">Count-in</button>
@@ -157,7 +158,7 @@ body.fit .paper h3 span { display: none; }
   <button class="view on" id="vRing">Rings</button>
   <button class="view" id="mBar" title="One bar per revolution, advancing bar by bar">Bar</button>
   <button class="view" id="mSpiral" title="The loop wound on a torus: each bar one turn around the tube, the whole loop once around the ring">Spiral</button>
-  <button class="view" id="mLock" title="Spiral seen straight down the center axis, turning so NOW stays at 12 o'clock and the coming strokes spiral up into it">Lock</button>
+  <button class="view" id="mLock" title="Ride the spiral: the view from inside, travelling along the loop's axis — the bar's clock face spiralling ahead, NOW on the near rim">Lock</button>
   <button class="view on" id="vGuide">Guide</button>
   <button class="view on" id="vStaff">Notation</button>
   <button class="view on" id="vGrid">Pulseblock</button>
@@ -177,7 +178,7 @@ body.fit .paper h3 span { display: none; }
 </section>
 
 <script src="vendor/vexflow-bravura.js?v=4.2.5"></script>
-<script src="steps.js?v=7"></script>
+<script src="steps.js?v=8"></script>
 <script>
 (function () {
 'use strict';
@@ -196,10 +197,12 @@ var VOICES = [
   { id: 'hhopen',  label: 'Open H.H.',   group: 'atonal',  smp: 'hhopen',  gain: 2.6, key: 'f/5/x3', open: 'hh' },
   { id: 'hh',      label: 'Closed H.H.', group: 'atonal',  smp: 'hh',      gain: 3.4, key: 'f/5/x2', choke: 'hh' },
   { id: 'snare',   label: 'Snare',       group: 'atonal',  smp: 'snare',   gain: 1.0, key: 'c/5' },
+  { id: 'buzz',    label: 'Snare (buzz)', group: 'atonal', smp: 'buzz',    gain: 1.0, key: 'c/5', tremolo: 3 },
   { id: 'xstick',  label: 'Cross-Stick', group: 'atonal',  smp: 'xstick',  gain: 1.4, key: 'c/5/x2' },
   { id: 'rimshot', label: 'Rim Shot',    group: 'atonal',  smp: 'rimshot', gain: 0.9, key: 'c/5/x3' },
   { id: 'kick',    label: 'Kick',        group: 'atonal',  smp: 'kick',    gain: 1.4, key: 'f/4' },
   { id: 'hhfoot',  label: 'Close w/foot H.H.', group: 'atonal', smp: 'hhfoot', gain: 2.2, key: 'd/4/x2', choke: 'hh' },
+  { id: 'hhsplash', label: 'Splash w/foot H.H.', group: 'atonal', smp: 'hhsplash', gain: 2.2, key: 'd/4/x3', open: 'hh' },
   { id: 'tri',     label: 'Triangle (open)',  group: 'atonal', smp: 'tri',     gain: 4.0, key: 'a/5/x3', open: 'tri' },
   { id: 'trimute', label: 'Triangle (muted)', group: 'atonal', smp: 'trimute', gain: 8.0, key: 'a/5/x2', choke: 'tri' }
 ];
@@ -548,11 +551,13 @@ function cellColor(v, c, lit) {
    voice widest. Drag to orbit, scroll or pinch to zoom, double-click to reset. */
 var cam = { yaw: 0, pitch: 0.85, zoom: 1 };
 function camReset() { cam.yaw = 0; cam.pitch = 0.85; cam.zoom = 1; }
-/* LOCK: the camera sits on the torus's center axis looking straight down it, and the torus turns
-   under it so the playhead is always at 12 o'clock. Time runs clockwise, so the coming strokes
-   arrive from the right and rise into 12. Vertical drag tilts off the axis; scroll zooms. */
-var lockCam = { pitch: Math.PI / 2, zoom: 1 };
-function lockReset() { lockCam.pitch = Math.PI / 2; lockCam.zoom = 1; }
+/* LOCK (tunnel): the viewer rides the loop's own axis, the circle through the middle of every tube,
+   looking ahead along it. Every voice is a helix round that axis, one turn per bar, so looking down
+   the tube each voice is a spiral receding into the distance, with the clock face of the bar laid on
+   it: downbeat at 12, the bar running clockwise. The near rim is NOW; the strokes still to come
+   wind in from the depth and arrive on the rim as they sound. Scroll or pinch to see more or fewer
+   bars ahead; double-click to reset. */
+var tunnel = { ahead: 2 };
 var view = cam;
 function torusPoint(f, r, Rm) {
   var th = Math.PI / 2 - 2 * Math.PI * f, ph = 2 * Math.PI * ((f * L.bars) % 1);
@@ -569,8 +574,9 @@ function drawTorus(pos) {
   var W = ring.width, H = ring.height, ctx = rctx, d = window.devicePixelRatio || 1;
   ctx.clearRect(0, 0, W, H);
   if (!L) return;
-  view = ringMode.lock ? { yaw: 2 * Math.PI * Math.max(0, pos), pitch: lockCam.pitch, zoom: lockCam.zoom } : cam;
-  document.getElementById('ringhint').textContent = ringMode.lock ? 'locked: NOW at 12 · drag up/down to tilt · scroll to zoom · double-click to reset' : 'drag to orbit · scroll to zoom · double-click to reset';
+  if (ringMode.lock) { drawTunnel(pos); return; }
+  view = cam;
+  document.getElementById('ringhint').textContent = 'drag to orbit · scroll to zoom · double-click to reset';
   var Rm = 1, rMax = 0.36, rMin = used.length > 1 ? 0.14 : 0.36, n = used.length;
   var rad = used.map(function (v, i) { return n > 1 ? rMax - (rMax - rMin) * i / (n - 1) : rMax; });
   var cb = currentBar(pos), dur = loopSeconds(), glow = 0.22 / dur;
@@ -643,6 +649,71 @@ function drawTorus(pos) {
   var gp = pos >= 0 ? Math.floor(pos * N + 1e-9) : -1;
   ctx.fillText(L.meter[0] + '/' + L.meter[1] + (gp >= 0 ? ' · bar ' + barLabel(Math.floor(gp / PPB) + 1) + ' · ' + ((gp % PPB) + 1) : ' · ' + L.bars + ' bars'), 10 * d, 10 * d);
 }
+function drawTunnel(pos) {
+  var W = ring.width, H = ring.height, ctx = rctx, d = window.devicePixelRatio || 1;
+  ctx.clearRect(0, 0, W, H);
+  if (!L) return;
+  document.getElementById('ringhint').textContent = 'riding the spiral · scroll to see more or fewer bars ahead · double-click to reset';
+  var p = pos >= 0 ? pos : 0, B = L.bars, nowB = p * B, n = used.length;
+  var cx = W / 2, cy = H / 2 + 6 * d, Rn = Math.min(W, H) * 0.40;
+  var rf = used.map(function (v, i) { return n > 1 ? 1 - 0.6 * i / (n - 1) : 1; });
+  var ahead = tunnel.ahead, behind = 0.08, K = 2.2 / ahead;          // depth grows K per bar ahead
+  var depth = function (dt) { return 1 + Math.max(-0.5, dt) * K; };
+  var pt = function (r, dt) { var a = 2 * Math.PI * (((nowB + dt) % 1) + 1) % (2 * Math.PI), R = Rn * r / depth(dt); return { x: cx + R * Math.sin(a), y: cy - R * Math.cos(a), s: 1 / depth(dt) }; };
+  var fadeA = function (dt) { return dt < 0 ? Math.max(0, 1 + dt / behind) * 0.6 : Math.max(0.12, 1 - 0.85 * dt / ahead); };
+  var cb = currentBar(pos), dur = loopSeconds(), glow = 0.22 / dur;
+  var barOf = function (dt) { return ((Math.floor(nowB + dt + 1e-9) % B) + B) % B; };
+  var dimF = function (dt) { return ringMode.bar && barOf(dt) !== cb ? 0.3 : 1; };
+  // the face: pulse numbers round the near rim
+  ctx.font = Math.min(15 * d, W * 0.03) + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (var q = 0; q < PPB; q++) {
+    var a = 2 * Math.PI * q / PPB; ctx.fillStyle = '#8a887f'; ctx.globalAlpha = 1;
+    ctx.fillText(String(q + 1), cx + Rn * 1.09 * Math.sin(a), cy - Rn * 1.09 * Math.cos(a));
+  }
+  var items = [];
+  // the helices, as segments from far to near
+  var steps = Math.ceil((ahead + behind) * Math.max(96, PPB * 12));
+  used.forEach(function (v, i) {
+    for (var k = 0; k < steps; k++) {
+      var t0 = -behind + (ahead + behind) * k / steps, t1 = -behind + (ahead + behind) * (k + 1) / steps;
+      items.push({ dt: (t0 + t1) / 2, t: 'seg', a: pt(rf[i], t0), b: pt(rf[i], t1) });
+    }
+  });
+  // a rim at every downbeat ahead, with its bar number at 12
+  for (var bt = Math.ceil(nowB - behind) - nowB; bt <= ahead; bt += 1) {
+    items.push({ dt: bt, t: 'rim', r: Rn / depth(bt), lab: String(barLabel(barOf(bt + 1e-6) + 1)) });
+  }
+  // empty pulses and strokes, every repeat that falls in view
+  used.forEach(function (v, i) {
+    for (var q2 = 0; q2 < N; q2++) {
+      var dt = ((q2 + 0.5) / PPB) - nowB; dt = ((dt % B) + B) % B; if (dt > B - behind) dt -= B;
+      for (; dt <= ahead; dt += B) items.push({ dt: dt, t: 'cell', p: pt(rf[i], dt) });
+    }
+    cells[i].forEach(function (c) {
+      var fm = (c.f0 + c.f1) / 2, dt = (fm * B - nowB); dt = ((dt % B) + B) % B; if (dt > B - behind) dt -= B;
+      var lit = pos >= 0 && ((pos - c.f0 + 1) % 1) < glow;
+      for (; dt <= ahead; dt += B) items.push({ dt: dt, t: 'hit', p: pt(rf[i], dt), col: cellColor(v, c, lit && dt < 0.05), lit: lit && dt < 0.05, w: (c.f1 - c.f0) * N });
+    });
+  });
+  items.sort(function (x, y) { return y.dt - x.dt; });   // far first
+  items.forEach(function (it) {
+    ctx.globalAlpha = fadeA(it.dt) * dimF(it.dt);
+    if (it.t === 'seg') { ctx.beginPath(); ctx.moveTo(it.a.x, it.a.y); ctx.lineTo(it.b.x, it.b.y); ctx.strokeStyle = '#55554f'; ctx.lineWidth = Math.max(0.6, 2.2 * it.a.s) * d; ctx.stroke(); }
+    else if (it.t === 'rim') { ctx.beginPath(); ctx.arc(cx, cy, it.r * 1.02, 0, 7); ctx.strokeStyle = '#3f3e3a'; ctx.lineWidth = 1 * d; ctx.stroke();
+      ctx.fillStyle = '#9a988e'; ctx.font = Math.max(9 * d, Math.min(15 * d, W * 0.03) * Math.min(1, it.r / Rn)) + 'px IBM Plex Mono, monospace'; ctx.fillText(it.lab, cx, cy - it.r * 1.02 - 9 * d * Math.min(1, it.r / Rn)); }
+    else if (it.t === 'cell') { ctx.beginPath(); ctx.arc(it.p.x, it.p.y, Math.max(0.8, 2.2 * it.p.s * d), 0, 7); ctx.fillStyle = '#44443f'; ctx.fill(); }
+    else if (it.t === 'hit') { ctx.beginPath(); ctx.arc(it.p.x, it.p.y, Math.max(1.5, (it.lit ? 11 : 8) * d * it.p.s * Math.min(1, 0.55 + 0.45 * it.w)), 0, 7); ctx.fillStyle = it.col; ctx.fill(); }
+  });
+  // NOW: the hand on the near rim
+  ctx.globalAlpha = 1;
+  var an = 2 * Math.PI * (nowB % 1);
+  ctx.beginPath(); ctx.moveTo(cx + Rn * 0.3 * Math.sin(an), cy - Rn * 0.3 * Math.cos(an)); ctx.lineTo(cx + Rn * 1.03 * Math.sin(an), cy - Rn * 1.03 * Math.cos(an));
+  ctx.strokeStyle = '#d8c878'; ctx.lineWidth = 2 * d; ctx.stroke();
+  used.forEach(function (v, i) { var P = pt(rf[i], 0); ctx.beginPath(); ctx.arc(P.x, P.y, 5 * d, 0, 7); ctx.strokeStyle = '#f2d55e'; ctx.lineWidth = 1.5 * d; ctx.stroke(); });
+  ctx.fillStyle = '#8a8a86'; ctx.font = Math.min(15 * d, W * 0.03) + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  var gp = pos >= 0 ? Math.floor(pos * N + 1e-9) : -1;
+  ctx.fillText(L.meter[0] + '/' + L.meter[1] + (gp >= 0 ? ' · bar ' + barLabel(Math.floor(gp / PPB) + 1) + ' · ' + ((gp % PPB) + 1) : ' · ' + B + ' bars'), 10 * d, 10 * d);
+}
 (function orbit() {
   var drag = null, pts = {};
   function redraw() { if (!playing) drawRing(-1); }
@@ -653,9 +724,8 @@ function drawTorus(pos) {
     if (ids.length === 2) {   // pinch
       var o = ids[0] == e.pointerId ? pts[ids[1]] : pts[ids[0]], p0 = pts[e.pointerId];
       var d0 = Math.hypot(p0[0] - o[0], p0[1] - o[1]), d1 = Math.hypot(e.clientX - o[0], e.clientY - o[1]);
-      if (d0 > 0) { var zc = ringMode.lock ? lockCam : cam; zc.zoom = Math.max(0.4, Math.min(4, zc.zoom * d1 / d0)); }
+      if (d0 > 0) { if (ringMode.lock) tunnel.ahead = Math.max(0.5, Math.min(8, tunnel.ahead * d0 / d1)); else cam.zoom = Math.max(0.4, Math.min(4, cam.zoom * d1 / d0)); }
     } else if (ringMode.lock) {
-      lockCam.pitch = Math.max(0.3, Math.min(Math.PI / 2, lockCam.pitch - (e.clientY - pts[e.pointerId][1]) * 0.008));
     } else {
       cam.yaw -= (e.clientX - pts[e.pointerId][0]) * 0.008;
       cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + (e.clientY - pts[e.pointerId][1]) * 0.008));
@@ -664,8 +734,8 @@ function drawTorus(pos) {
   });
   function up(e) { delete pts[e.pointerId]; }
   ring.addEventListener('pointerup', up); ring.addEventListener('pointercancel', up);
-  ring.addEventListener('wheel', function (e) { if (!ringMode.spiral) return; e.preventDefault(); var zc = ringMode.lock ? lockCam : cam; zc.zoom = Math.max(0.4, Math.min(4, zc.zoom * Math.exp(-e.deltaY * 0.0015))); redraw(); }, { passive: false });
-  ring.addEventListener('dblclick', function () { if (!ringMode.spiral) return; if (ringMode.lock) lockReset(); else camReset(); redraw(); });
+  ring.addEventListener('wheel', function (e) { if (!ringMode.spiral) return; e.preventDefault(); if (ringMode.lock) tunnel.ahead = Math.max(0.5, Math.min(8, tunnel.ahead * Math.exp(e.deltaY * 0.0015))); else cam.zoom = Math.max(0.4, Math.min(4, cam.zoom * Math.exp(-e.deltaY * 0.0015))); redraw(); }, { passive: false });
+  ring.addEventListener('dblclick', function () { if (!ringMode.spiral) return; if (ringMode.lock) tunnel.ahead = 2; else camReset(); redraw(); });
 })();
 
 /* ── SHARED LAYOUT: the pulseblock and the staff use the same bar geometry ───────
@@ -807,11 +877,13 @@ function barTickables(VF, bar) {
       if (t > cur) rests(cur, t - cur);
       var end = i + 1 < times.length ? times[i + 1] : be, d = fit((end - t) / ticksPerQ);
       var hs = on[t], keys = [], accent = false, seen = {};
-      hs.forEach(function (h) { var k = VBY[h[0]].key; if (!seen[k]) { seen[k] = 1; keys.push(k); } if (h[3] === 3) accent = true; });
+      var trem = 0;
+      hs.forEach(function (h) { var k = VBY[h[0]].key; if (!seen[k]) { seen[k] = 1; keys.push(k); } if (h[3] === 3) accent = true; if (VBY[h[0]].tremolo) trem = VBY[h[0]].tremolo; });
       keys.sort(function (a, b) { return lineOf(a) - lineOf(b); });
       var n = new VF.StaveNote({ keys: keys, duration: d[1], clef: 'percussion', stem_direction: 1, auto_stem: false });
       if (d[1].indexOf('d') > 0) VF.Dot.buildAndAttach([n], { all: true });
       if (accent) n.addModifier(new VF.Articulation('a>').setPosition(VF.Modifier.Position.ABOVE), 0);
+      if (trem) n.addModifier(new VF.Tremolo(trem), 0);
       out.push({ n: n, at: t / TPP });
       var used_ = d[0] * ticksPerQ; if (end - t - used_ > 0) rests(t + used_, end - t - used_);
       cur = end;
@@ -1049,7 +1121,23 @@ document.getElementById('modeKit').onclick = function () { setMode('kit'); };
 document.getElementById('countin').onclick = function () { countIn = !countIn; this.classList.toggle('on', countIn); };
 document.addEventListener('keydown', function (e) {
   if (e.code === 'Space' && e.target.tagName !== 'INPUT') { e.preventDefault(); playing ? stop() : start(); }
+  if (e.code === 'KeyT' && e.target.tagName !== 'INPUT' && !e.metaKey && !e.ctrlKey) tap();
 });
+/* TAP TEMPO: the mean interval of the last taps (up to 8) sets the quarter-note tempo.
+   A pause of more than 2 seconds starts a new count. */
+var taps = [];
+function tap() {
+  var t = performance.now(), b = document.getElementById('tap');
+  if (taps.length && t - taps[taps.length - 1] > 2000) taps = [];
+  taps.push(t); if (taps.length > 8) taps.shift();
+  b.classList.add('on'); setTimeout(function () { b.classList.remove('on'); }, 90);
+  if (taps.length < 2) { b.textContent = 'Tap…'; return; }
+  var bpm = 60000 * (taps.length - 1) / (taps[taps.length - 1] - taps[0]);
+  bpm = Math.max(40, Math.min(240, Math.round(bpm)));
+  b.textContent = 'Tap ' + taps.length;
+  setTempo(bpm);
+}
+document.getElementById('tap').addEventListener('pointerdown', function (e) { e.preventDefault(); tap(); });
 var rt = null;
 window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { fitLayout(); drawStaff(); drawGrid(); sizeRing(); draw(position()); }, 120); });
 (function frame() {
