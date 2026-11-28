@@ -181,7 +181,7 @@ body.fit .paper h3 span { display: none; }
 </section>
 
 <script src="vendor/vexflow-bravura.js?v=4.2.5"></script>
-<script src="steps.js?v=8"></script>
+<script src="steps.js?v=10"></script>
 <script>
 (function () {
 'use strict';
@@ -444,7 +444,7 @@ function prepCells() {
   cells = used.map(function (v) {
     return L.hits.filter(function (h) { return h[0] === v.id; }).map(function (h) {
       var p = h[2], whole = Math.floor(p + 1e-9), part = p - whole, k = subdivOf(h[1], whole);
-      var f0 = frac(h[1], p), w = part > 1e-9 || k > 1 ? 1 / (N * k) : 1 / N;
+      var f0 = frac(h[1], p), w = h[4] ? h[4] / N : part > 1e-9 || k > 1 ? 1 / (N * k) : 1 / N;   // h[4]: a held stroke's length in pulses (a roll)
       return { f0: f0, f1: f0 + w, vel: h[3] || 2, fn: fieldOf(h) };
     });
   });
@@ -887,7 +887,9 @@ function drawGrid() {
           for (var s = 0; s < k; s++) {
             var pos = p + s / k, hit = null;
             L.hits.forEach(function (h) { if (h[0] === v.id && h[1] === bar && Math.abs(h[2] - pos) < 1e-6) hit = h; });
-            var fill = '#fff';
+            var fill = '#fff', held = null;
+            if (!hit) L.hits.forEach(function (h) { if (h[0] === v.id && h[1] === bar && h[4] && pos > h[2] + 1e-6 && pos < h[2] + h[4] - 1e-6) held = h; });
+            if (held) fill = fieldOf(held) ? FCOL[fieldOf(held)] : '#b0b0b4';   // the roll continuing: a lighter tone of the stroke
             if (hit) fill = muted[v.id] ? '#d4d4d6' : fieldOf(hit) ? FCOL[fieldOf(hit)] : hit[3] === 3 ? '#4b4b50' : hit[3] === 1 ? '#b9b9bd' : '#828286';
             el('rect', { x: x + s * cw / k, y: yy, width: cw / k, height: ch, fill: fill, stroke: '#bdbdbd', 'stroke-width': 1.5 }, g);
           }
@@ -1098,7 +1100,7 @@ function loadStep(i, keepState) {
   if (!region) region = [1, S.bars];
   var r0 = region[0], r1 = region[1];
   L = Object.assign({}, full, { bars: r1 - r0 + 1, barOffset: r0 - 1,
-    hits: full.hits.filter(function (h) { return h[1] >= r0 && h[1] <= r1; }).map(function (h) { return [h[0], h[1] - r0 + 1, h[2], h[3]]; }) });
+    hits: full.hits.filter(function (h) { return h[1] >= r0 && h[1] <= r1; }).map(function (h) { return [h[0], h[1] - r0 + 1, h[2], h[3], h[4]]; }) });
   var bf = document.getElementById('barFrom'), bt = document.getElementById('barTo');
   bf.max = bt.max = S.bars; bf.value = r0; bt.value = r1;
   document.getElementById('modeAuth').classList.toggle('on', voiceMode === 'authentic');

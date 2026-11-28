@@ -68,9 +68,18 @@
     var h = [];
     for (var b = 1; b <= 2; b++) {
       [1, 3, 5, 7].forEach(function (p) { h.push(['snare', b, p, 2], ['kick', b, p, 2]); });
-      h.push(['buzz', b, 8, 3], ['hhsplash', b, 8, 2]);
+      h.push(['buzz', b, 8, 3, 1], ['hhsplash', b, 8, 2]);
     }
     h.push(['hhfoot', 1, 1, 1], ['hhfoot', 2, 1, 2]);   // bar 1's foot is in brackets in the score: it closes the splash only on the repeat
+    return h;
+  }
+  function huayno() {
+    var h = [];
+    for (var b = 1; b <= 4; b++) {
+      h.push(['buzz', b, 1, 2, 2], ['kick', b, 1, 2]);        // the long: a buzz roll held for the whole quarter (2 pulses), over the kick
+      h.push(['snare', b, 3, 2], ['hhfoot', b, 3, 2], ['snare', b, 4, 2]);   // the two shorts
+    }
+    h.push(['kick', 4, 3, 2]);                                // bar 4: the kick joins the first short, closing the phrase
     return h;
   }
   function cajunTri() {
@@ -159,6 +168,33 @@
         ['Structure of the music — Tangology 101', 'https://www.tangology101.com/main.cfm/tagname/Structure of the Music/id/7'],
         ['La yumba — Wikipedia', 'https://en.wikipedia.org/wiki/La_yumba'], ['Osvaldo Pugliese and La Yumba — Tangology 101', 'https://tangology101.com/main.cfm/id/63'],
         ['Pugliese–Lefcovich discography (La Yumba, 21-08-1946) — Tangoteca', 'https://tangoteca.all2all.org/Pugliese-Lefcovich/index.html']],
-      hits: tango() }
+      hits: tango() },
+    { n: 4, stage: 1, id: 'huayno', title: 'Huayno Puneño', origin: 'Perù', catalog: 'World',
+      meter: [2, 4], pulse: 8, group: [2, 2], bars: 4, tempo: 170,
+      step: 'One long, two short: the beat is held for its whole length, then split in half.',
+      listen: 'Beat 1 is a quarter-note buzz roll over the kick: a drum cannot hold a note, so the roll holds it for the whole beat. Beat 2 is two plain eighths on the snare, the first doubled by the hi-hat foot. Long, short-short, every bar: the same even eighths as the polka, but the first two are fused into one sound. Bar 4 adds the kick under the first short, and the four-bar phrase closes.',
+      kitNote: 'In Puno the huayno is played by string bands (estudiantinas: mandolins, guitars, charangos, accordion) and by panpipe and brass bands, with a bass drum (bombo) and snare (redoblante) in the street bands. The loop is that bombo-and-redoblante layer. Tempo ♩ 170 is a guess at the brisk Puno style; tap a recording to set it.',
+      history: [
+        '<b>The oldest dance on this list.</b> Huayno, <i>wayñu</i> in Quechua, is the dance and song of the Andes: Peru, western Bolivia, northern Argentina and Chile, sung and danced above all by Quechua and Aymara people. Some of it reaches back before the Spanish conquest; Britannica records the view that it was possibly an Inca funeral dance, now purely festive. The written record begins with colonial priests\' Quechua dictionaries, which list the word. Its present form grew in colonial Peru, where village music met Spanish dances such as the seguidilla, pasacalle and zarabanda. Quechua even has a verb, <i>wayñukuy</i>, for a man inviting a woman to dance a wayñu by offering his right arm.',
+        '<b>Long, short, short.</b> Every account of the huayno names the same thing first: a stressed beat followed by two short ones, in 2/4, under pentatonic melodies built from short repeated sections. The dance answers it with quick, vigorous stamping as couples circle. Regions sound different: the Ayacucho huayno is slow, lyrical and string-based; the <i>puneño</i>, with harps and mandolins, is faster, close to the takirari. DrumGenius\'s label names that Puno style.',
+        '<b>Why Puno.</b> Puno, on the shore of Lake Titicaca, is Peru\'s official folklore capital. Every February the Festivity of the Virgen de la Candelaria fills the city with Quechua and Aymara dance troupes, panpipe ensembles (sikuris) and huge brass bands; UNESCO inscribed it as Intangible Cultural Heritage of Humanity on 27 November 2014. Puno\'s huayno also has named composers: Rosendo Huirse (1880–1976), author of the <i>Himno a Puno</i> and of the huayno <i>El picaflor</i>, and Cástor Vera Solano (1911–1976), whose Conjunto Orquestal Puno recorded the city\'s <i>pandilla</i> huaynos in the 1960s.',
+        '<b>What the drum is saying.</b> The loop plays the long note as a roll because a struck drum can\'t sustain: the roll is how the drummer says "this beat is long". It is the same device as the tango\'s buzzed eighth, now on the downbeat: in the tango the roll leans into 1; here it is 1, stretched across the whole beat. The two eighths after it are the stamping feet. If the dancer\'s step falls on the stressed beat and the shorts carry the bounce, the long-short-short is a step pattern you can hear.'
+      ],
+      examples: [
+        { title: 'El picaflor (Quisiera ser picaflor)', artist: 'Rosendo Huirse (composer); many recordings', rec: 'huayno, words by Carlos Emanuel; Huirse himself played it on charango', tempo: null, where: null,
+          note: 'Puno\'s best-known huayno, recorded by most of the great Andean folk singers: search the title and pick a version. Count the long-short-short under the melody.' },
+        { title: 'Fantasía pandillera', artist: 'Cástor Vera Solano (composer); Estudiantina UNA Puno and others', rec: 'huayño for estudiantina (strings, mandolins, accordion)', tempo: null, where: null,
+          note: 'The Puno string band at full strength. Listen for the bass and chords on the long beat and the strum filling the two shorts.' },
+        { title: 'El cóndor pasa', artist: 'Daniel Alomía Robles (composer, 1913); many recordings', rec: 'the fast closing section is a huayno', tempo: null, where: 'the closing fast section only; the slow opening is a harawi, a different song form',
+          note: 'Not from Puno, but the clearest contrast in one track: the slow harawi melody, then the switch into huayno. Notice where the long-short-short starts.' }
+      ],
+      sources: [['Huayno — Wikipedia', 'https://en.wikipedia.org/wiki/Huayno'], ['Huayño — Encyclopaedia Britannica', 'https://www.britannica.com/art/huayno'],
+        ['Huayno — Encyclopedia of Popular Music of the World (Mendívil), via Scribd', 'https://www.scribd.com/document/610074488/Huayno-2014'],
+        ['Huayno y la cacharpaya — Memoria Chilena', 'https://www.memoriachilena.gob.cl/602/w3-article-93995.html'],
+        ['Festivity of Virgen de la Candelaria of Puno — UNESCO', 'https://ich.unesco.org/en/RL/festivity-of-la-candelaria-of-puno-00956'],
+        ['Candelaria festivity recognized as Intangible Heritage — Andina', 'https://andina.pe/Ingles/noticia-candelaria-festivity-recognized-as-intangible-cultural-heritage-of-humanity-533136.aspx'],
+        ['Rosendo Huirse — Wikipedia (es)', 'https://es.wikipedia.org/wiki/Rosendo_Huirse'], ['Música puneña en Fiestas Patrias — Sudaca', 'https://sudaca.pe/noticia/author/jorge-luis-tineo/'],
+        ['Cástor Vera Solano and the Conjunto Orquestal Puno — PUCP thesis', 'https://tesis.pucp.edu.pe/bitstreams/c7399d4f-a172-4ab1-b679-211c4ea215f8/download']],
+      hits: huayno() }
   ];
 })();
