@@ -119,6 +119,11 @@ main.noguide { justify-items: center; }
 main.noguide #cardcol { display: none; }
 .ringbox { touch-action: none; }
 .floorbox { touch-action: none; }
+.bodymenu { position: relative; display: inline-block; }
+.bodylist { position: absolute; top: 24px; left: 0; z-index: 5; background: #141416; border: 1px solid #333; border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; min-width: 130px; }
+.bodylist.hidden { display: none; }
+.bodylist label { display: flex; gap: 6px; align-items: center; color: #b8b5aa; cursor: pointer; white-space: nowrap; }
+.bodylist .row { display: flex; gap: 6px; margin-bottom: 3px; }
 .flopts { position: absolute; top: 6px; left: 8px; right: 8px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font: 12px var(--font-mono, monospace); color: #77756c; }
 .flopts > span, #flturn > span { margin: 0 2px 0 6px; } .flopts > span:first-child { margin-left: 0; }
 .flopts button { padding: 2px 7px; font-size: 12px; background: #141416; color: #8a887f; border: 1px solid #333; border-radius: 4px; cursor: pointer; }
@@ -183,6 +188,7 @@ body.fit .paper h3 span { display: none; }
       <div class="flopts"><span>I dance</span><button id="flMan">man</button><button id="flWoman">woman</button>
         <button id="flPartner" title="Show your partner's mirrored steps (cool colours)">partner</button>
         <button id="flTravel" title="Travel along the line of dance instead of dancing in place">travel</button>
+        <span class="bodymenu"><button id="flBody" title="Show the dancers' joints">body ▾</button><span class="bodylist hidden" id="flBodyList"></span></span>
         <span id="flturn"><span>turn</span><button id="flT100" title="The figure's full turn">full</button><button id="flT75">¾</button><button id="flT50">½</button><button id="flT25">¼</button><button id="flT0" title="No turn">0</button></span></div></div>
   </div>
   <div id="cardcol">
@@ -883,9 +889,9 @@ function heat(I, cool) {
 }
 /* 3D: world floor (x, y) metres → screen. Camera orbits the target at yaw/pitch; pitch π/2 = from above. */
 var fview = null;
-function fproj(x, y) {
-  var V = fview, dx = x - V.tx, dy = y - V.ty, c = Math.cos(V.yaw), s_ = Math.sin(V.yaw);
-  var xr = dx * c + dy * s_, yr = -dx * s_ + dy * c, depth = yr * Math.cos(V.pitch) + V.D, up = yr * Math.sin(V.pitch);
+function fproj(x, y, z) {
+  var V = fview, dx = x - V.tx, dy = y - V.ty, dz = (z || 0) - V.tz, c = Math.cos(V.yaw), s_ = Math.sin(V.yaw), cp = Math.cos(V.pitch), sp = Math.sin(V.pitch);
+  var xr = dx * c + dy * s_, yr = -dx * s_ + dy * c, depth = yr * cp - dz * sp + V.D, up = yr * sp + dz * cp;
   depth = Math.max(0.15, depth);
   return { x: V.W / 2 + V.Fp * xr / depth, y: V.H * 0.56 - V.Fp * up / depth, depth: depth };
 }
@@ -929,6 +935,118 @@ function footPressure(F, who, ft, g, tNow) {
   var rest = mv.kind === 'hop' ? 0 : 0.2 * (1 - w);
   return { heel: w * heel, ball: Math.max(rest, w * ball), toe: Math.max(rest, w * (0.55 + 0.45 * ball) * (leaving ? 1 : 0.9)) };
 }
+/* ── BODY ─────────────────────────────────────────────────────────────────────
+   A stick figure for each dancer, built from the feet: the ankles follow the feet (a moving foot
+   leaves the floor late in the beat and swings to where it will land), the pelvis rides over the
+   feet in proportion to the weight each carries, the knees and elbows bend by two-bone inverse
+   kinematics, and the arms hold the closed position (leader's left and follower's right hands
+   joined out to the side at about eye level, leader's right hand on the follower's back, follower's
+   left hand on the leader's right shoulder). Heads turn to the left, as in a standard hold.
+   Proportions are for a 1.75 m leader and a 1.65 m follower. Schematic, not motion capture. */
+var BODY_PARTS = ['ankles', 'knees', 'hips', 'torso', 'shoulders', 'elbows', 'wrists', 'fingers', 'head'];
+if (!FLO.body) { FLO.body = {}; BODY_PARTS.forEach(function (k) { FLO.body[k] = true; }); }
+function flWeight(F, who, ft, g, tNow) {
+  var t0 = flT(F, g), t1 = flT(F, g + 1), s = (tNow - t0) / (t1 - t0), mv = flMove(F, g, who), tr = Math.min(0.45, 0.6 * (t1 - t0)) / (t1 - t0);
+  if (mv.kind === 'hop') return mv.foot === ft ? 1 : 0;
+  return mv.foot === ft ? smoo(s / tr) : 1 - smoo(s / tr);
+}
+function flAnkle(F, who, ft, g, tNow, k) {   // ankle point: over the heel, lifted while the foot swings to its next landing
+  var t0 = flT(F, g), t1 = flT(F, g + 1), s = (tNow - t0) / (t1 - t0), S0 = flFootAt(F, g, who, ft), pos = { x: S0.x, y: S0.y, h: S0.h }, lift = 0;
+  var nx = flMove(F, g + 1, who), mv = flMove(F, g, who);
+  if (nx.foot === ft && nx.kind !== 'hop') { var Lp = flLanding(F, g + 1, who), u = smoo((s - 0.5) / 0.5); pos = { x: S0.x + (Lp.x - S0.x) * u, y: S0.y + (Lp.y - S0.y) * u, h: S0.h + (Lp.h - S0.h) * u }; lift = 0.07 * Math.sin(Math.PI * u); }
+  if (mv.kind === 'hop' && s < 0.6) lift += 0.05 * Math.sin(Math.PI * s / 0.6);
+  var back = 0.07 * k;   // the ankle sits above the back of the foot
+  return [pos.x - back * Math.cos(pos.h), pos.y - back * Math.sin(pos.h), 0.08 * k + lift, pos.h];
+}
+function v3(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+function ik(A, B, la, lb, pole) {   // two-bone joint between A and B, bending toward pole
+  var e = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], L = Math.hypot(e[0], e[1], e[2]) || 1e-6; e = e.map(function (q) { return q / L; });
+  L = Math.min(L, la + lb - 1e-4);
+  var x = (la * la - lb * lb + L * L) / (2 * L), hgt = Math.sqrt(Math.max(0, la * la - x * x));
+  var pd = pole[0] * e[0] + pole[1] * e[1] + pole[2] * e[2], p = [pole[0] - pd * e[0], pole[1] - pd * e[1], pole[2] - pd * e[2]], pl = Math.hypot(p[0], p[1], p[2]) || 1e-6;
+  return [A[0] + x * e[0] + hgt * p[0] / pl, A[1] + x * e[1] + hgt * p[1] / pl, A[2] + x * e[2] + hgt * p[2] / pl];
+}
+function flPelvis(F, who, g, tNow, k) {
+  var aL = flAnkle(F, who, 'L', g, tNow, k), aR = flAnkle(F, who, 'R', g, tNow, k), wL = flWeight(F, who, 'L', g, tNow), wR = flWeight(F, who, 'R', g, tNow), sw = wL + wR || 1;
+  var cx = 0.7 * (aL[0] * wL + aR[0] * wR) / sw + 0.3 * (aL[0] + aR[0]) / 2, cy = 0.7 * (aL[1] * wL + aR[1] * wR) / sw + 0.3 * (aL[1] + aR[1]) / 2;
+  var spread = Math.hypot(aL[0] - aR[0], aL[1] - aR[1]), lift = Math.max(aL[2], aR[2]) - 0.08 * k;
+  var mv = flMove(F, g, who), s = (tNow - flT(F, g)) / (flT(F, g + 1) - flT(F, g)), hop = mv.kind === 'hop' && s < 0.6 ? 0.05 * Math.sin(Math.PI * s / 0.6) : 0;
+  return { p: [cx, cy, 0.96 * k - 0.12 * Math.max(0, spread - 0.2) - 0.02 + hop], aL: aL, aR: aR };
+}
+function flFacing(F, g, tNow, fr) {   // in a closed hold the partners face each other: the leader faces from his pelvis to hers
+  var a = flPelvis(F, 'lead', g, tNow, 1).p, b = flPelvis(F, 'follow', g, tNow, 0.94).p, dx = b[0] - a[0], dy = b[1] - a[1];
+  return Math.hypot(dx, dy) > 0.05 ? Math.atan2(dy, dx) : fr.h;
+}
+function flTorso(F, who, g, tNow, fr) {
+  var hl = flFacing(F, g, tNow, fr), k = who === 'lead' ? 1 : 0.94, h = who === 'lead' ? hl : hl + Math.PI, f = [Math.cos(h), Math.sin(h), 0], l = [-f[1], f[0], 0], P = flPelvis(F, who, g, tNow, k).p;
+  return { c: [P[0] - 0.02 * f[0], P[1] - 0.02 * f[1], P[2] + 0.5 * k], f: f, l: l };
+}
+function flSkeleton(F, who, g, tNow, fr) {
+  var hl = flFacing(F, g, tNow, fr), k = who === 'lead' ? 1 : 0.94, h = who === 'lead' ? hl : hl + Math.PI, f = [Math.cos(h), Math.sin(h), 0], l = [-f[1], f[0], 0];
+  var pv = flPelvis(F, who, g, tNow, k), P = pv.p, J = {};
+  J.ankleL = pv.aL.slice(0, 3); J.ankleR = pv.aR.slice(0, 3);
+  J.toeL = [pv.aL[0] + 0.19 * k * Math.cos(pv.aL[3]), pv.aL[1] + 0.19 * k * Math.sin(pv.aL[3]), 0.01 + pv.aL[2] - 0.08 * k];
+  J.toeR = [pv.aR[0] + 0.19 * k * Math.cos(pv.aR[3]), pv.aR[1] + 0.19 * k * Math.sin(pv.aR[3]), 0.01 + pv.aR[2] - 0.08 * k];
+  J.pelvis = P; J.hipL = [P[0] + 0.09 * k * l[0], P[1] + 0.09 * k * l[1], P[2]]; J.hipR = [P[0] - 0.09 * k * l[0], P[1] - 0.09 * k * l[1], P[2]];
+  J.kneeL = ik(J.hipL, J.ankleL, 0.46 * k, 0.44 * k, f); J.kneeR = ik(J.hipR, J.ankleR, 0.46 * k, 0.44 * k, f);
+  J.chest = [P[0] - 0.02 * f[0], P[1] - 0.02 * f[1], P[2] + 0.5 * k];
+  J.shL = [J.chest[0] + 0.19 * k * l[0], J.chest[1] + 0.19 * k * l[1], J.chest[2] - 0.03 * k]; J.shR = [J.chest[0] - 0.19 * k * l[0], J.chest[1] - 0.19 * k * l[1], J.chest[2] - 0.03 * k];
+  // the hold: each partner's hands go to points on the other's body, so the hold stays joined however the bodies sit
+  var me_ = { c: J.chest, f: f, l: l }, oth = flTorso(F, who === 'lead' ? 'follow' : 'lead', g, tNow, fr);
+  var lead = who === 'lead' ? me_ : oth, fol = who === 'lead' ? oth : me_;
+  var pt = function (o, fw, lt, up) { return [o.c[0] + fw * o.f[0] + lt * o.l[0], o.c[1] + fw * o.f[1] + lt * o.l[1], o.c[2] + up]; };
+  var cl1 = pt(lead, 0.22, 0.42, 0.06), cl2 = pt(fol, 0.22, -0.42, 0.06), clasp = v3(cl1, cl2, 0.5);   // his left, her right: meet out to the side
+  var onBack = pt(fol, -0.1, 0.12, -0.12);                                                            // his right hand on her left shoulder blade
+  var onShoulder = pt(lead, 0.0, -0.21, -0.02);                                                       // her left hand on his right shoulder
+  var wristL = who === 'lead' ? clasp : onShoulder, wristR = who === 'lead' ? onBack : clasp;
+  J.wristL = wristL; J.wristR = wristR;
+  J.elbowL = ik(J.shL, wristL, 0.3 * k, 0.27 * k, [0.3 * l[0] - 0.2 * f[0], 0.3 * l[1] - 0.2 * f[1], -1]);
+  J.elbowR = ik(J.shR, wristR, 0.3 * k, 0.27 * k, [-0.3 * l[0] - 0.2 * f[0], -0.3 * l[1] - 0.2 * f[1], -1]);
+  J.neck = [J.chest[0], J.chest[1], J.chest[2] + 0.06 * k]; J.head = [J.chest[0], J.chest[1], J.chest[2] + 0.2 * k];
+  var turnL = who === 'lead' ? 0.6 : 0.85, hd = [Math.cos(h + turnL), Math.sin(h + turnL)]; J.headDir = [hd[0], hd[1], who === 'lead' ? 0 : 0.18];
+  J.k = k; J.lat = l;
+  J.handL = flHand(J.elbowL, J.wristL, 'L', k); J.handR = flHand(J.elbowR, J.wristR, 'R', k);
+  return J;
+}
+function flHand(E, Wp, side, k) {   // finger joints: knuckle, middle joint and tip for four fingers, and the thumb
+  var d0 = [Wp[0] - E[0], Wp[1] - E[1], Wp[2] - E[2]], L = Math.hypot(d0[0], d0[1], d0[2]) || 1, fwd = d0.map(function (q) { return q / L; });
+  var lat = [-fwd[1], fwd[0], 0], ll = Math.hypot(lat[0], lat[1]) || 1; lat = [lat[0] / ll, lat[1] / ll, 0];
+  var dn = [fwd[1] * lat[2] - fwd[2] * lat[1], fwd[2] * lat[0] - fwd[0] * lat[2], fwd[0] * lat[1] - fwd[1] * lat[0]]; if (dn[2] > 0) dn = dn.map(function (q) { return -q; });
+  var sgn = side === 'L' ? -1 : 1, P = function (b, a, o, w) { return [b[0] + a * fwd[0] + o * lat[0] + w * dn[0], b[1] + a * fwd[1] + o * lat[1] + w * dn[1], b[2] + a * fwd[2] + o * lat[2] + w * dn[2]]; };
+  var out = [];
+  [-0.027, -0.009, 0.009, 0.027].forEach(function (o, i) {
+    var len = (i === 1 || i === 2 ? 1 : 0.88) * k, kn = P(Wp, 0.085 * k, o * k, 0);
+    out.push([kn, P(kn, 0.042 * len, o * 0.15 * k, 0.012 * k), P(kn, 0.068 * len, o * 0.25 * k, 0.034 * k), P(kn, 0.08 * len, o * 0.3 * k, 0.055 * k)]);
+  });
+  var tb = P(Wp, 0.025 * k, sgn * 0.03 * k, 0.01 * k);
+  out.push([tb, P(tb, 0.035 * k, sgn * 0.025 * k, 0.015 * k), P(tb, 0.06 * k, sgn * 0.03 * k, 0.03 * k)]);
+  return out;
+}
+function drawSkeleton(ctx, J, rgb, d) {
+  var B = FLO.body, pr = function (q) { return fproj(q[0], q[1], q[2]); };
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  var seg = function (a, b, wdt, al) { var p = pr(a), q = pr(b); ctx.strokeStyle = 'rgba(' + rgb + ',' + (al || 0.85) + ')'; ctx.lineWidth = wdt * d; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); };
+  var dot = function (a, r) { var p = pr(a); ctx.fillStyle = 'rgba(' + rgb + ',0.95)'; ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1.5, r * d * 3.3 / p.depth), 0, 7); ctx.fill(); };
+  var chain = function (pts) {   // join the enabled joints in order, skipping the ones switched off
+    var on = pts.filter(function (q) { return q[1]; }); for (var i = 1; i < on.length; i++) seg(on[i - 1][0], on[i][0], 2.4); on.forEach(function (q) { if (q[2] !== false) dot(q[0], 2.6); });
+  };
+  ['L', 'R'].forEach(function (s_) {
+    chain([[J['toe' + s_], B.ankles, false], [J['ankle' + s_], B.ankles], [J['knee' + s_], B.knees], [J['hip' + s_], B.hips], [J.pelvis, B.hips || B.torso, false]]);
+    chain([[J.chest, B.torso || B.shoulders, false], [J['sh' + s_], B.shoulders], [J['elbow' + s_], B.elbows], [J['wrist' + s_], B.wrists]]);
+    if (B.fingers) J['hand' + s_].forEach(function (fg) { var base = B.wrists ? J['wrist' + s_] : fg[0]; seg(base, fg[0], 1.2, 0.6); for (var i = 1; i < fg.length; i++) seg(fg[i - 1], fg[i], 1.1, 0.75); fg.forEach(function (q, i) { if (i < fg.length - 1) dot(q, 0.7); }); });
+  });
+  if (B.hips) seg(J.hipL, J.hipR, 2.4);
+  if (B.torso) { seg(J.pelvis, J.chest, 3); dot(J.pelvis, 2.6); dot(J.chest, 2.6); }
+  if (B.shoulders) seg(J.shL, J.shR, 2.4);
+  if (B.head) {
+    if (B.torso || B.shoulders) seg(J.chest, J.neck, 2.4);
+    var c = pr(J.head), r = Math.max(4, 0.1 * J.k * fview.Fp / c.depth), nose = pr([J.head[0] + 0.15 * J.headDir[0], J.head[1] + 0.15 * J.headDir[1], J.head[2] + 0.15 * J.headDir[2] * 0.3]);
+    ctx.strokeStyle = 'rgba(' + rgb + ',0.85)'; ctx.lineWidth = 2 * d; ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(nose.x, nose.y); ctx.stroke();
+    var lx = [-J.headDir[1], J.headDir[0]], eL = pr([J.head[0] + 0.07 * J.headDir[0] + 0.035 * lx[0], J.head[1] + 0.07 * J.headDir[1] + 0.035 * lx[1], J.head[2] + 0.02]), eR = pr([J.head[0] + 0.07 * J.headDir[0] - 0.035 * lx[0], J.head[1] + 0.07 * J.headDir[1] - 0.035 * lx[1], J.head[2] + 0.02]);
+    ctx.fillStyle = 'rgba(' + rgb + ',0.95)'; [eL, eR].forEach(function (e) { ctx.beginPath(); ctx.arc(e.x, e.y, Math.max(1.2, 1.6 * d), 0, 7); ctx.fill(); });
+  }
+}
 function drawFloor() {
   if (!views.floor || !S) return;
   var ctx = fctx, W = floorCv.width, H = floorCv.height, d = window.devicePixelRatio || 1, hint = document.getElementById('floorhint');
@@ -946,7 +1064,8 @@ function drawFloor() {
   var P = phaseTotal(), tNow = P < 0 ? 0 : P * N, n = F.steps.length;
   var g = Math.floor(tNow / F.cycle) * n - 1; while (flT(F, g + 1) <= tNow + 1e-9) g++; while (flT(F, g) > tNow + 1e-9) g--;
   var fr = flFrame(F, tNow);
-  fview = { W: W, H: H, tx: fr.c[0], ty: fr.c[1], yaw: fcam.yaw, pitch: fcam.pitch, D: 1.35 / fcam.zoom, Fp: Math.min(W, H) * 0.95 };
+  var bodyOn = BODY_PARTS.some(function (k) { return FLO.body[k]; });
+  fview = { W: W, H: H, tx: fr.c[0], ty: fr.c[1], tz: bodyOn ? 0.62 : 0, yaw: fcam.yaw, pitch: fcam.pitch, D: (bodyOn ? 3.3 : 1.35) / fcam.zoom, Fp: Math.min(W, H) * 0.95 };
   // the floor: a 5 m square with a 0.5 m grid and a border
   var Hf = FL.size / 2, poly = function (pts) { ctx.beginPath(); pts.forEach(function (q, i) { var p = fproj(q[0], q[1]); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); }); ctx.closePath(); };
   poly([[-Hf, -Hf], [Hf, -Hf], [Hf, Hf], [-Hf, Hf]]); ctx.fillStyle = '#0c0c10'; ctx.fill();
@@ -971,14 +1090,19 @@ function drawFloor() {
   who_.forEach(function (w) { var m = flMove(F, g + 1, w); if (m.kind === 'hop') return; ghostFoot(ctx, flLanding(F, g + 1, w), m.foot, cool(w) ? '#5a9ad8' : '#d88a5a', 0.4, d); });
   // the feet now
   who_.forEach(function (w) { ['L', 'R'].forEach(function (ft) { drawPressure(ctx, flFootAt(F, g, w, ft), ft, footPressure(F, w, ft, g, tNow), cool(w)); }); });
+  if (bodyOn) {   // the dancers' bodies, the farther one first
+    var sk = who_.map(function (w) { return { w: w, J: flSkeleton(F, w, g, tNow, fr) }; });
+    sk.sort(function (a, b) { return fproj(b.J.chest[0], b.J.chest[1], b.J.chest[2]).depth - fproj(a.J.chest[0], a.J.chest[1], a.J.chest[2]).depth; });
+    sk.forEach(function (o) { drawSkeleton(ctx, o.J, cool(o.w) ? '156,200,240' : '240,216,168', d); });
+  }
   var me = { L: flFootAt(F, g, FLO.me, 'L'), R: flFootAt(F, g, FLO.me, 'R') }, fh = FLO.me === 'lead' ? fr.h : fr.h + Math.PI;
   var mid = [(me.L.x + me.R.x) / 2, (me.L.y + me.R.y) / 2];
   if (!labelsOff) {
     ctx.fillStyle = '#8a887f'; ctx.font = Math.min(12 * d, W * 0.026) + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ['L', 'R'].forEach(function (ft) { var p = me[ft], side = ft === 'L' ? 1 : -1, hh = p.h + side * Math.PI / 2, q = fproj(p.x + 0.14 * Math.cos(hh), p.y + 0.14 * Math.sin(hh)); ctx.fillText(ft, q.x, q.y); });
     ctx.fillStyle = '#6f6d66'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.fillText((FLO.travel ? 'travelling: line of dance' : 'in place') + ' · ' + F.name, 10 * d, 36 * d);
-    ctx.textAlign = 'right'; ctx.fillText('drag to orbit · scroll to zoom · double-click to reset', W - 10 * d, 52 * d);
+    ctx.fillText((FLO.travel ? 'travelling: line of dance' : 'in place') + ' · ' + F.name, 10 * d, 62 * d);
+    ctx.textAlign = 'left'; ctx.fillText('drag to orbit · scroll to zoom · double-click to reset', 10 * d, 78 * d);
   }
   // facing: a chevron on the floor in front of you
   var cf = [Math.cos(fh), Math.sin(fh)], cl = [-cf[1], cf[0]], tipW = [mid[0] + 0.3 * cf[0], mid[1] + 0.3 * cf[1]];
@@ -1008,6 +1132,8 @@ function drawFloor() {
 })();
 function floorOpts() {
   var set = function (id, on) { document.getElementById(id).classList.toggle('on', on); };
+  set('flBody', BODY_PARTS.some(function (k) { return FLO.body[k]; }));
+  BODY_PARTS.forEach(function (k) { var cb = document.getElementById('flb_' + k); if (cb) cb.checked = !!FLO.body[k]; });
   set('flMan', FLO.me === 'lead'); set('flWoman', FLO.me === 'follow'); set('flPartner', FLO.partner); set('flTravel', FLO.travel);
   [1, 0.75, 0.5, 0.25, 0].forEach(function (v) { set('flT' + Math.round(v * 100), FLO.turn === v); });
   try { localStorage.setItem('rf.floor', JSON.stringify(FLO)); } catch (e) {}
@@ -1020,6 +1146,17 @@ function floorOpts() {
   };
 });
 [1, 0.75, 0.5, 0.25, 0].forEach(function (v) { document.getElementById('flT' + Math.round(v * 100)).onclick = function () { FLO.turn = v; floorOpts(); }; });
+(function () {
+  var list = document.getElementById('flBodyList'), names = { ankles: 'ankles', knees: 'knees', hips: 'hips', torso: 'torso', shoulders: 'shoulders', elbows: 'elbows', wrists: 'wrists', fingers: 'finger joints', head: 'head' };
+  list.innerHTML = '<span class="row"><button id="flbAll">all</button><button id="flbNone">none</button></span>' +
+    BODY_PARTS.map(function (k) { return '<label><input type="checkbox" id="flb_' + k + '"> ' + names[k] + '</label>'; }).join('');
+  document.getElementById('flBody').onclick = function (e) { e.stopPropagation(); list.classList.toggle('hidden'); };
+  list.addEventListener('click', function (e) { e.stopPropagation(); });
+  document.addEventListener('click', function () { list.classList.add('hidden'); });
+  BODY_PARTS.forEach(function (k) { document.getElementById('flb_' + k).onchange = function () { FLO.body[k] = this.checked; floorOpts(); }; });
+  document.getElementById('flbAll').onclick = function () { BODY_PARTS.forEach(function (k) { FLO.body[k] = true; }); floorOpts(); };
+  document.getElementById('flbNone').onclick = function () { BODY_PARTS.forEach(function (k) { FLO.body[k] = false; }); floorOpts(); };
+})();
 floorOpts();
 (function orbit() {
   var drag = null, pts = {};
