@@ -102,6 +102,10 @@ table.read td.x { font-family: var(--font-mono); color: var(--dim); font-size: 1
   <button id="play" title="Play / stop (space)">Play</button>
   <label>tempo <input type="range" id="tempo" min="40" max="240" step="1" value="116"><output id="tempoOut">♩ 116</output></label>
   <button id="countin" title="One bar of clicks before the loop starts">Count-in</button>
+  <div class="sep"></div>
+  <label>voices</label>
+  <button id="modeAuth" title="The instruments the style is played on, where they differ from the kit">Authentic</button>
+  <button id="modeKit" title="DrumGenius's drum-kit adaptation">Kit</button>
   <label>volume <input type="range" id="vol" min="0" max="1.5" step="0.01" value="0.9"></label>
 </div>
 
@@ -155,6 +159,8 @@ var used = [];           // voices in this loop, in row order
 var muted = {};
 var N = 0, PPB = 0;      // pulses in the loop, pulses per bar
 var tempo = 116;
+var voiceMode = localStorage.getItem('rf.mode') || 'authentic';   // 'authentic' (default) or 'kit'
+var S = null;            // the step itself; L is the version being shown (authentic ensemble or kit)
 
 /* positions: a hit's place in the loop as a fraction 0..1 */
 function frac(bar, p) { return ((bar - 1) * PPB + (p - 1)) / N; }
@@ -544,6 +550,11 @@ function drawCard() {
   h += '<div class="meta">' + L.meter[0] + '/' + L.meter[1] + ' · ' + L.bars + ' bars · pulse = 1/' + L.pulse + ' · ' + PPB + ' pulses per bar, grouped ' + L.group.join('+') + ' · DrumGenius: ' + L.catalog + '</div>';
   h += '<div class="steptext"><b style="font-weight:500;color:#f0e6b8">The step.</b> ' + L.step + '</div>';
   if (L.listen) h += '<div class="listen">' + L.listen + '</div>';
+  var vline;
+  if (L.ensemble) vline = 'Voices: <b style="font-weight:500;color:#e6e3d6">' + L.ensemble.name + '</b>' + (L.ensemble.note ? ' — ' + L.ensemble.note : '');
+  else if (S.authentic) vline = 'Voices: DrumGenius\'s drum-kit adaptation. The authentic ensemble is one click away (Authentic).';
+  else vline = 'Voices: ' + (S.kitNote || 'drum kit (DrumGenius) — no separate ensemble for this style yet.');
+  h += '<div class="listen" style="font-size:12px;color:#a9a69b">' + vline + '</div>';
   h += '<table class="read"><tr><th>Voice</th><th>Pulses in a bar</th><th>Intervals</th><th>Other bars</th></tr>';
   used.forEach(function (v) {
     var r = voiceReadout(v);
@@ -558,7 +569,14 @@ function drawCard() {
 /* ── LOAD A STEP ────────────────────────────────────────────────────────────── */
 function loadStep(i) {
   var was = playing; if (playing) stop();
-  stepIx = i; L = STEPS[i]; localStorage.setItem('rf.step', L.n);
+  stepIx = i; S = STEPS[i]; localStorage.setItem('rf.step', S.n);
+  L = S;
+  if (voiceMode === 'authentic' && S.authentic) {
+    L = Object.assign({}, S, { hits: S.authentic.hits, ensemble: S.authentic });
+    if (S.authentic.tempo) L.tempo = S.authentic.tempo;
+  }
+  document.getElementById('modeAuth').classList.toggle('on', voiceMode === 'authentic');
+  document.getElementById('modeKit').classList.toggle('on', voiceMode === 'kit');
   PPB = L.group.reduce(function (a, b) { return a + b; }, 0); N = PPB * L.bars;
   var ids = {}; L.hits.forEach(function (h) { ids[h[0]] = 1; });
   used = VOICES.filter(function (v) { return ids[v.id]; });
@@ -579,6 +597,9 @@ document.getElementById('prev').onclick = function () { if (stepIx > 0) loadStep
 document.getElementById('next').onclick = function () { if (stepIx < STEPS.length - 1) loadStep(stepIx + 1); };
 document.getElementById('tempo').oninput = function () { setTempo(+this.value); };
 document.getElementById('vol').oninput = function () { if (master) master.gain.value = +this.value; };
+function setMode(m) { voiceMode = m; localStorage.setItem('rf.mode', m); loadStep(stepIx); }
+document.getElementById('modeAuth').onclick = function () { setMode('authentic'); };
+document.getElementById('modeKit').onclick = function () { setMode('kit'); };
 document.getElementById('countin').onclick = function () { countIn = !countIn; this.classList.toggle('on', countIn); };
 document.addEventListener('keydown', function (e) {
   if (e.code === 'Space' && e.target.tagName !== 'INPUT') { e.preventDefault(); playing ? stop() : start(); }

@@ -12,6 +12,10 @@
      tempo      quarter notes per minute
      hits       [voice, bar, pulse, velocity]  — bar and pulse count from 1; a pulse may be
                 fractional (4.5 = halfway through pulse 4); velocity 1 soft · 2 normal · 3 accent
+     authentic  optional: { name, note, source, hits } — the style on its own instruments
+                (congas, timbales, bells, shakers, regional drums). Shown by default; the
+                DrumGenius drum-kit transcription (hits) stays one click away.
+     kitNote    optional: says why a style has no separate ensemble
 */
 (function () {
   var RF = window.RF = window.RF || {};
@@ -46,6 +50,7 @@
   RF.STEPS = [
     { n: 1, stage: 1, id: 'polka', title: 'Polka', origin: 'Italy', catalog: 'World',
       meter: [2, 4], pulse: 8, group: [2, 2], bars: 8, tempo: 116,
+      kitNote: 'drum kit — the polka\'s dance-band setting is the kit itself, so there is no separate ensemble.',
       step: 'Kick and snare alternate on the eighths: the simplest two-level binary cycle.',
       listen: 'Two levels only: the beat (kick) and its even half (snare between). The hi-hat fills every pulse, so nothing is left to the ear but the alternation. The open hi-hat on bars 1 and 5 marks the 4-bar phrase.',
       hits: polka() }
