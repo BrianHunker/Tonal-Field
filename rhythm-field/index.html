@@ -86,6 +86,12 @@ table.read td.x { font-family: var(--font-mono); color: var(--dim); font-size: 1
 #grid .vlabel { cursor: pointer; }
 #grid .vlabel:hover { fill: #8a6d10; }
 .note { font-size: 15px; color: #777; margin-top: 8px; }
+.history { margin-top: 14px; padding-top: 12px; border-top: 1px solid #383838; }
+.history .hhead { font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+.history p { font-size: 18px; line-height: 1.55; color: #cfccc0; margin-bottom: 10px; }
+.history b { color: #ece6cf; font-weight: 500; }
+.hsrc { font-size: 14px; color: #8a8a86; line-height: 1.6; }
+.hsrc a { color: #b8ab72; }
 .next-hint { font-size: 16px; color: var(--dim); margin-top: 10px; }
 input[type=number] { font: inherit; font-family: var(--font-mono); font-size: 12px; width: 46px; background: #151515; color: var(--ink);
   border: 1px solid #444; border-radius: 4px; padding: 4px 6px; }
@@ -165,7 +171,7 @@ body.fit .paper h3 span { display: none; }
 </section>
 
 <script src="vendor/vexflow-bravura.js?v=4.2.5"></script>
-<script src="steps.js?v=5"></script>
+<script src="steps.js?v=6"></script>
 <script>
 (function () {
 'use strict';
@@ -889,6 +895,11 @@ function drawCard() {
   h += '<div class="meta">' + L.meter[0] + '/' + L.meter[1] + ' · ' + L.bars + ' bars · pulse = 1/' + L.pulse + ' · ' + PPB + ' pulses per bar, grouped ' + L.group.join('+') + ' · DrumGenius: ' + L.catalog + '</div>';
   h += '<div class="steptext"><b style="font-weight:500;color:#f0e6b8">The step.</b> ' + L.step + '</div>';
   if (L.listen) h += '<div class="listen">' + L.listen + '</div>';
+  if (S.history) {
+    h += '<div class="history"><div class="hhead">History</div>' + S.history.map(function (p) { return '<p>' + p + '</p>'; }).join('');
+    if (S.sources) h += '<div class="hsrc">Sources: ' + S.sources.map(function (x) { return '<a href="' + x[1] + '" target="_blank" rel="noopener">' + x[0] + '</a>'; }).join(' · ') + '</div>';
+    h += '</div>';
+  }
   var vline;
   if (L.ensemble) vline = 'Voices: <b style="font-weight:500;color:#e6e3d6">' + L.ensemble.name + '</b>' + (L.ensemble.note ? ' — ' + L.ensemble.note : '');
   else if (S.authentic) vline = 'Voices: DrumGenius\'s drum-kit adaptation. The authentic ensemble is one click away (Authentic).';
