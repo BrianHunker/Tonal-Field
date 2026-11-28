@@ -607,11 +607,11 @@ function drawTorus(pos) {
   // empty pulses and strokes
   used.forEach(function (v, i) {
     for (var q = 0; q < N; q++) {
-      var f = (q + 0.5) / N, P = project(torusPoint(f, rad[i], Rm), W, H);
+      var f = q / N, P = project(torusPoint(f, rad[i], Rm), W, H);
       items.push({ z: P.depth, t: 'cell', p: P, dim: dimBar(f) });
     }
     cells[i].forEach(function (c) {
-      var fm = (c.f0 + c.f1) / 2, P = project(torusPoint(fm, rad[i], Rm), W, H);
+      var P = project(torusPoint(c.f0, rad[i], Rm), W, H);
       var lit = pos >= 0 && ((pos - c.f0 + 1) % 1) < glow;
       items.push({ z: P.depth - 1e-3, t: 'hit', p: P, col: cellColor(v, c, lit), lit: lit, dim: dimBar(c.f0), w: (c.f1 - c.f0) * N });
     });
@@ -686,11 +686,11 @@ function drawTunnel(pos) {
   // empty pulses and strokes, every repeat that falls in view
   used.forEach(function (v, i) {
     for (var q2 = 0; q2 < N; q2++) {
-      var dt = ((q2 + 0.5) / PPB) - nowB; dt = ((dt % B) + B) % B; if (dt > B - behind) dt -= B;
+      var dt = (q2 / PPB) - nowB; dt = ((dt % B) + B) % B; if (dt > B - behind) dt -= B;
       for (; dt <= ahead; dt += B) items.push({ dt: dt, t: 'cell', p: pt(rf[i], dt) });
     }
     cells[i].forEach(function (c) {
-      var fm = (c.f0 + c.f1) / 2, dt = (fm * B - nowB); dt = ((dt % B) + B) % B; if (dt > B - behind) dt -= B;
+      var dt = (c.f0 * B - nowB); dt = ((dt % B) + B) % B; if (dt > B - behind) dt -= B;
       var lit = pos >= 0 && ((pos - c.f0 + 1) % 1) < glow;
       for (; dt <= ahead; dt += B) items.push({ dt: dt, t: 'hit', p: pt(rf[i], dt), col: cellColor(v, c, lit && dt < 0.05), lit: lit && dt < 0.05, w: (c.f1 - c.f0) * N });
     });
@@ -700,7 +700,7 @@ function drawTunnel(pos) {
     ctx.globalAlpha = fadeA(it.dt) * dimF(it.dt);
     if (it.t === 'seg') { ctx.beginPath(); ctx.moveTo(it.a.x, it.a.y); ctx.lineTo(it.b.x, it.b.y); ctx.strokeStyle = '#55554f'; ctx.lineWidth = Math.max(0.6, 2.2 * it.a.s) * d; ctx.stroke(); }
     else if (it.t === 'rim') { ctx.beginPath(); ctx.arc(cx, cy, it.r * 1.02, 0, 7); ctx.strokeStyle = '#3f3e3a'; ctx.lineWidth = 1 * d; ctx.stroke();
-      ctx.fillStyle = '#9a988e'; ctx.font = Math.max(9 * d, Math.min(15 * d, W * 0.03) * Math.min(1, it.r / Rn)) + 'px IBM Plex Mono, monospace'; ctx.fillText(it.lab, cx, cy - it.r * 1.02 - 9 * d * Math.min(1, it.r / Rn)); }
+      ctx.fillStyle = '#9a988e'; ctx.font = Math.max(9 * d, Math.min(15 * d, W * 0.03) * Math.min(1, it.r / Rn)) + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'left'; ctx.fillText('bar ' + it.lab, cx + 8 * d, cy - it.r * 1.02 - 9 * d * Math.min(1, it.r / Rn)); ctx.textAlign = 'center'; }
     else if (it.t === 'cell') { ctx.beginPath(); ctx.arc(it.p.x, it.p.y, Math.max(0.8, 2.2 * it.p.s * d), 0, 7); ctx.fillStyle = '#44443f'; ctx.fill(); }
     else if (it.t === 'hit') { ctx.beginPath(); ctx.arc(it.p.x, it.p.y, Math.max(1.5, (it.lit ? 11 : 8) * d * it.p.s * Math.min(1, 0.55 + 0.45 * it.w)), 0, 7); ctx.fillStyle = it.col; ctx.fill(); }
   });
