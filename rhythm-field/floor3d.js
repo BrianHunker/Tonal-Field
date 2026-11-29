@@ -531,7 +531,7 @@ export function render(st) {
   if (endless && R.latticePeriod) { const px = R.latticePeriod[0], py = R.latticePeriod[1]; R.lattice.position.set(Math.round(vc[0] / px) * px, Math.round(vc[1] / py) * py, 0); } else R.lattice.position.set(0, 0, 0);
   const cp = P.K.couple; updateRosette(cp.C, cp.th, fold);
   // camera: behind the dancer, forward up the screen; the view follows the couple when the figure travels
-  const tz = bodyOn ? 0.85 : 0.0, dist = (bodyOn ? 5.4 : 2.1) / R.cam.zoom, tgt = new THREE.Vector3(vc[0], vc[1], tz);
+  const tz = R.cam.lift !== undefined ? R.cam.lift : bodyOn ? 0.85 : 0.0, dist = (bodyOn ? 5.4 : 2.1) / R.cam.zoom, tgt = new THREE.Vector3(vc[0], vc[1], tz);
   if (M.route) tgt.set(cp.C[0], cp.C[1], tz);
   if (!R.target || st.snap) R.target = tgt.clone(); else R.target.lerp(tgt, 0.25);
   const cy = Math.cos(R.cam.yaw), sy = Math.sin(R.cam.yaw), cpch = Math.cos(R.cam.pitch), spch = Math.sin(R.cam.pitch);

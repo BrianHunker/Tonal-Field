@@ -1120,10 +1120,10 @@ function fingers(b, H, curl, side) {   // knuckle, middle joint, end joint, tip 
   var c = curl * DEG, sgn = side === 'L' ? 1 : -1;
   spread.forEach(function (o, fi) {
     var p = add3(add3(H.W, sc3(H.d, 0.44 * hl)), sc3(H.s, o * sgn)), dirF = H.d, pts = [p], a = 0;
-    len[fi].forEach(function (lq) { a += c; var dd = add3(sc3(dirF, Math.cos(a)), sc3(H.n, -Math.sin(a))); p = add3(p, sc3(dd, lq * hl)); pts.push(p); });
+    len[fi].forEach(function (lq) { a += c; var dd = add3(sc3(dirF, Math.cos(a)), sc3(H.n, Math.sin(a))); p = add3(p, sc3(dd, lq * hl)); pts.push(p); });   // folding toward the palm
     out.push(pts);
   });
-  var tb = add3(add3(H.W, sc3(H.d, 0.12 * hl)), sc3(H.s, 0.03 * sgn * hl / 0.19)), td = norm3(add3(add3(H.d, sc3(H.s, 0.7 * sgn)), sc3(H.n, -0.35 - c * 0.3)));
+  var tb = add3(add3(H.W, sc3(H.d, 0.12 * hl)), sc3(H.s, 0.03 * sgn * hl / 0.19)), td = norm3(add3(add3(H.d, sc3(H.s, 0.7 * sgn)), sc3(H.n, 0.35 + c * 0.3)));   // the thumb in front of the palm
   out.push([tb, add3(tb, sc3(td, 0.18 * hl)), add3(tb, sc3(td, 0.32 * hl)), add3(tb, sc3(td, 0.42 * hl))]);
   return out;
 }
@@ -1210,7 +1210,7 @@ function skeleton(M, K) {
   // his left hand and her right, palm to palm, fingers up and a little forward
   var palmToHer = norm3(sub3(Fo.chest, L.chest));
   arm('lead', 'L', joined, palmToHer, add3([0, 0, 1], sc3(lf.l, 0.35)), add3(add3(lf.l, sc3(lf.u, -0.55)), sc3(lf.f, -0.25)), H.curlJoined);
-  arm('follow', 'R', madd(joined, palmToHer, 0.018), sc3(palmToHer, -1), add3([0, 0, 1], sc3(ff.l, -0.35)), add3(add3(sc3(ff.l, -1), sc3(ff.u, -0.55)), sc3(ff.f, -0.25)), H.curlJoined);
+  arm('follow', 'R', madd(joined, palmToHer, 0.032), sc3(palmToHer, -1), add3([0, 0, 1], sc3(ff.l, -0.35)), add3(add3(sc3(ff.l, -1), sc3(ff.u, -0.55)), sc3(ff.f, -0.25)), H.curlJoined);
   // his right hand on her back, palm against it, fingers toward her spine
   arm('lead', 'R', onBack, ff.f, add3(sc3(ff.l, -1), sc3(ff.u, -0.15)), add3(add3(sc3(lf.l, -1), sc3(lf.u, H.elbowUp - 0.25)), sc3(lf.f, -0.1)), H.curlBack);
   // her left hand on his right arm (ballroom) or on his shoulder / round his back

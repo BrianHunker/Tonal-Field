@@ -90,6 +90,15 @@
            ['snare', 4, 3, 2], ['hh', 4, 3, 2], ['snare', 4, 3.875, 1], ['snare', 4, 3.9375, 1]);
     return h;
   }
+  function mazurca() {
+    var h = [], plain = function (b) { h.push(['kick', b, 1, 2], ['hh', b, 1, 2], ['snare', b, 2, 2], ['hh', b, 2, 2], ['snare', b, 3, 2], ['hh', b, 3, 2]); };
+    var drag = function (b) { h.push(['snare', b, 3.875, 1], ['snare', b, 3.9375, 1]); };   // a double-dotted eighth on 3, then two 64ths into the next bar
+    [1, 2, 3, 5, 7].forEach(plain);
+    [4, 8].forEach(function (b) {   // the mazurka figure: dotted eighth and sixteenth on 1
+      h.push(['kick', b, 1, 2], ['hh', b, 1, 2], ['snare', b, 1.75, 2], ['snare', b, 2, 2], ['hh', b, 2, 2], ['snare', b, 3, 2], ['hh', b, 3, 2]); drag(b); });
+    h.push(['kick', 6, 1, 2], ['hh', 6, 1, 2], ['snare', 6, 2, 2], ['hh', 6, 2, 2], ['snare', 6, 3, 2], ['hh', 6, 3, 2]); drag(6);
+    return h;
+  }
   function cajunTri() {
     var h = [];
     for (var b = 1; b <= 4; b++)
@@ -227,7 +236,7 @@
         ['Cástor Vera Solano and the Conjunto Orquestal Puno — PUCP thesis', 'https://tesis.pucp.edu.pe/bitstreams/c7399d4f-a172-4ab1-b679-211c4ea215f8/download']],
       hits: huayno() },
     { n: 5, stage: 1, id: 'valzer', title: 'Valzer', origin: 'Italy', catalog: 'World',
-      meter: [3, 4], pulse: 4, group: [1, 1, 1], bars: 4, tempo: 168,
+      meter: [3, 4], pulse: 4, group: [1, 1, 1], bars: 4, tempo: 175,
       floor: { name: 'Natural turn (Viennese waltz)', style: 'vw', cycle: 6,
         // [pulse in the cycle (0 = beat 1 of the first bar), leader foot, leader step, follower foot, follower step, couple's total turn after it (degrees clockwise)]
         // the turn per step is the ISTD natural turn as dancecentral and waltz-dance.com give it: 1/8 into step 1, 1/4 between 1 and 2, 1/8 between 2 and 3, and the same again;
@@ -242,7 +251,7 @@
               '4 · leader L back, follower R forward', '5 · both to the side · a quarter more', '6 · close · one full turn in two bars'] },
       step: 'Three even beats: the first is low, the other two high. The cycle is now odd.',
       listen: 'Kick on 1, snare on 2 and 3, the hi-hat on every beat: oom-pah-pah. Every rhythm so far divided by two; this one counts in threes, but its beats are still all equal. Bar 4 shows what the next steps will be made of: a dotted-eighth and sixteenth on beat 1, and on beat 3 a long note that ends in a two-stroke drag, a pickup into the repeat.',
-      kitNote: 'The liscio band\'s oom-pah-pah in kit form: double bass (kick) on 1, guitar and accordion chords (snare) on 2 and 3. The drag at the end of bar 4 is two 64th notes. Tempo ♩ 168 is a guess at a brisk liscio waltz; tap a recording to set it.',
+      kitNote: 'The liscio band\'s oom-pah-pah in kit form: double bass (kick) on 1, guitar and accordion chords (snare) on 2 and 3. The drag at the end of bar 4 is two 64th notes. Tempo ♩ 175: FIDS sets liscio tradizionale waltzes at 58–59 bars a minute (♩ 174–177).',
       history: [
         '<b>The turning dance.</b> <i>Valzer</i> is the Italian spelling of the German <i>Walzer</i>, from <i>walzen</i>, "to turn" or "to roll". Around 1750 working people in Bavaria, Tyrol and Styria were dancing a couples\' turning dance by that name; it is close kin to the Ländler, a rowdy country dance in 3/4 with stamping and shouting. Some French writers tried to trace it to the 16th-century Italian volta, but there is no firm evidence linking the two. By the late 1700s it had spread through Europe, and Vienna made it its own.',
         '<b>The scandal of the hold.</b> The Viennese waltz was the first ballroom dance danced in the closed hold, the partners facing and embracing, which every later couple dance took as its model. Before it, formal dancers at most held hands. The early waltz was not yet fully closed, but the turning embrace was shocking enough. In England the whiff of scandal only made it more popular.',
@@ -263,7 +272,56 @@
         ['The Ländler — Smithsonian Magazine', 'https://www.smithsonianmag.com/history/la-raza-a-complicated-history-180958736/'],
         ['Le radici di Romagna mia — il Resto del Carlino', 'https://www.ilrestodelcarlino.it/cesena/cronaca/le-radici-di-romagna-mia-fa2362b7'],
         ['Il ballo dei romagnoli — il Resto del Carlino', 'https://www.ilrestodelcarlino.it/speciali/140-anni/il-ballo-dei-romagnoli-un-820411f4'],
-        ['Raoul Casadei and Ciao mare — il Fatto Quotidiano', 'https://www.ilfattoquotidiano.it/2021/03/13/raoul-casadei-licona-del-folk-romagnolo-dal-leggendario-vai-col-liscio-cosi-la-tradizione-antica-e-diventata-pop/6132310/']],
-      hits: valzer() }
+        ['Raoul Casadei and Ciao mare — il Fatto Quotidiano', 'https://www.ilfattoquotidiano.it/2021/03/13/raoul-casadei-licona-del-folk-romagnolo-dal-leggendario-vai-col-liscio-cosi-la-tradizione-antica-e-diventata-pop/6132310/'],
+        ['Regolamento danze regionali 2024 (tempos) — FIDS', 'https://www.federdanza.it/images/2024/RASF/aggiornato_Settore_Danze_Regionali_2024.pdf']],
+      hits: valzer() },
+    { n: 6, stage: 1, id: 'mazurca', title: 'Mazurca', origin: 'Italy', catalog: 'World',
+      meter: [3, 4], pulse: 4, group: [1, 1, 1], bars: 8, tempo: 140,
+      floor: { name: 'Mazurca, natural turn (giro naturale)', style: 'vw', cycle: 6,
+        // FIDS liscio tradizionale lists the giro naturale for the mazurca in every class. Steps 1-3 of the FIDS sheet for the mazurca's walking
+        // natural turn (giro naturale in camminata con perno a destra) turn 1/8, 1/4, 1/8, as the Viennese natural turn of step 5 does; 4-6 repeat it
+        // from the other foot. The plain giro naturale has no published sheet, so its closes on 3 and 6 are the waltz's.
+        // Rise and fall from the FIDS mazurca sheet (fallaway in promenade): begin to rise at the end of 1, slightly up on 2, lower at the end of 3,
+        // and the same on 4-6. How much "slightly" is isn't given: the chart rises half as far as the valzer.
+        steps: [[0, 'R', 'fwd', 'L', 'back+side', 45], [1, 'L', 'side', 'R', 'side', 135], [2, 'R', 'close', 'L', 'close', 180],
+                [3, 'L', 'back+side', 'R', 'fwd', 225], [4, 'R', 'side', 'L', 'side', 315], [5, 'L', 'close', 'R', 'close', 360]],
+        fw: { lead: ['HT', 'T', 'TH', 'TH', 'T', 'TH'], follow: ['TH', 'T', 'TH', 'HT', 'T', 'TH'] },
+        point: { lead: [0, 0, 0, 0, 45, 0], follow: [0, 45, 0, 0, 0, 0] },
+        rf: [[0, 0.012], [0.7, 0.011], [1, 0.006], [2, 0.006], [2.75, 0.009], [3, 0.012], [3.7, 0.011], [4, 0.006], [5, 0.006], [5.75, 0.009]],
+        sway: [[0, 0], [1, 1], [2, 1], [2.9, 0], [3, 0], [4, -1], [5, -1], [5.9, 0]],
+        say: ['1 · leader R forward, follower L back · turning right, down', '2 · both to the side · only slightly up', '3 · close · half a turn done; lower at the end',
+              '4 · leader L back, follower R forward · down', '5 · both to the side · only slightly up', '6 · close · one full turn in two bars'] },
+      step: 'Three even beats again, slower than the valzer, in an 8-bar loop. The music leans on 2 or 3 instead of 1; the dancers go down on 1 and only slightly up on 2.',
+      listen: 'Kick on 1, snare on 2 and 3, the hi-hat on every beat, as in step 5. The changes are in the second half: the drag (a long note on 3 ending in two 64th-note snares) now comes every two bars, in bars 4, 6 and 8, and in bars 4 and 8 the sixteenth before beat 2 is snare alone, where the valzer also had the hi-hat. Two passes of the loop make 16 bars, the length of one part of a liscio mazurka.',
+      kitNote: 'Liscio orchestras have had a drum kit since Secondo Casadei added one, with saxophone and singer, to the old Romagna line-up of violin, C clarinet, double bass and guitar, so the kit is the band\'s own rhythm section. Tempo ♩ 140: FIDS sets liscio tradizionale mazurkas at 46–47 bars a minute (♩ 138–141), against 58–59 for the valzer.',
+      history: [
+        '<b>From Mazovia.</b> In Polish the mazurka is simply the <i>mazur</i>, and until the mid-20th century a Mazur was an inhabitant of Mazovia, the region around Warsaw. The dance was known in Poland by the 15th century and had become a popular court dance by the 17th; it is one of Poland\'s five national dances, in 3/4 or 3/8 at a lively tempo. The mazurka as a form draws on three folk dances: the mazur, the slow kujawiak and the fast oberek. Its mark is the mazur\'s accent, strong and placed unsystematically on the second or third beat.',
+        '<b>Into the ballrooms.</b> In the 19th century the mazurka, alongside the polka, became popular in the ballrooms and salons of Europe. It began as a dance for four or eight couples. The polka-mazurka, which dance manuals from 1857 call a round dance combining the polka and the mazurka, is danced in waltz hold: a slide, a cut and a small hop on 3, turning half a turn every two bars. The best-known mazurkas are Chopin\'s 59 for solo piano, written between 1824 and 1849, and he meant them not to be danced to.',
+        '<b>The third dance of the liscio.</b> In Romagna around 1900 the violinist Carlo Brighi, called Zaclèn, who had played in opera orchestras (at times alongside Toscanini), took dance music built on alternating waltzes, polkas and mazurkas to the circles, squares and halls of the region, and brought the guitar into the band. Secondo Casadei began as Brighi\'s violinist, founded his own orchestra in 1928 and added saxophone, drum kit and singer. His nephew Raoul took the orchestra over when Secondo died in 1971 and made liscio a national craze in the 1970s. Italian sources describe the mazurka as a turning folk dance in triple time but at a moderate tempo.',
+        '<b>What the dancer hears.</b> Waltz and mazurka both have three equal steps to the bar; they differ in which beat is stressed, the waltz on 1 and the mazurka on 2. Italian mazurka tunes are full of triplets and sharp dotted figures, and their phrases tend to close on two accented quarter notes and a rest, which a waltz does not do. The music comes in parts of 16 bars, 48 beats; the 48th is a pause, and liscio dancers stop on it with a figure called the <i>passo stop</i>. The 19th-century polka-mazurka hopped on 3; liscio as FIDS codifies it keeps the steps smooth, down on 1 and only slightly up on 2.'
+      ],
+      examples: [
+        { title: 'La mazurka di periferia', artist: 'Raoul Casadei (Orchestra Casadei)', rec: 'written by Raoul with his uncle Secondo; the hit that followed Ciao mare in 1974, sung in two voices', tempo: null, where: null,
+          note: 'One of Raoul Casadei\'s most famous hits. Tap its tempo and set it against the FIDS competition range, ♩ 138–141.' },
+        { title: 'Volata (Mazurka)', artist: 'Raoul Casadei', rec: 'Orchestra Casadei; listed as a mazurka', tempo: null, where: null,
+          note: 'Listen for what the loop leaves to the band: the melody\'s dotted figures and triplets, and its stress on 2 or 3.' },
+        { title: 'Celebre mazurka variata', artist: 'Liscio Mania', rec: 'listed as "Celebre mazurka variata (Mazurka)"', tempo: null, where: null,
+          note: 'The title means "famous mazurka, with variations". Tap its tempo against La mazurka di periferia.' }
+      ],
+      sources: [['Mazurka — Wikipedia', 'https://en.wikipedia.org/wiki/Mazurka'], ['Mazur (dance) — Wikipedia', 'https://en.wikipedia.org/wiki/Mazur_(dance)'],
+        ['Polka mazurka — Library of Dance', 'https://www.libraryofdance.org/dances/polka-mazurka'],
+        ['Folk dance fundamentals (waltz and mazurka stress) — University of Arizona', 'https://opentextbooks.library.arizona.edu/folkdance/chapter/chapter-28'],
+        ['Come i Casadei hanno trasformato il liscio — Rolling Stone Italia', 'https://www.rollingstone.it/musica/come-i-casadei-hanno-trasformato-il-liscio-in-una-sottocultura/554085/'],
+        ['E vai col liscio — Il Foglio', 'https://www.ilfoglio.it/cultura/2019/08/19/news/e-vai-col-liscio-269916/'],
+        ['Il lento declino del liscio nelle balere italiane — Internazionale', 'https://www.internazionale.it/magazine/giorgio-ghiglione/2022/06/30/il-lento-declino-del-liscio-nelle-balere-italiane'],
+        ['Il liscio, storia del tipico ballo da balera — Milanofree', 'https://www.milanofree.it/milano/tradizioni/il-liscio-storia-del-tipico-ballo-da-balera.html'],
+        ['Raoul Casadei — Archivio Storico Barilla', 'https://www.archiviostoricobarilla.com/?p=79074'],
+        ['Raoul Casadei\'s songs — il Resto del Carlino', 'https://www.ilrestodelcarlino.it/cesena/raoul-casadei-canzoni-liscio-e206739b'],
+        ['Regolamento danze regionali 2024 (tempos) — FIDS', 'https://www.federdanza.it/images/2024/RASF/aggiornato_Settore_Danze_Regionali_2024.pdf'],
+        ['Mazurca figures, class A — FIDS liscio tradizionale', 'https://www.federdanza.it/area-sport/danze-regionali/liscio-tradizionale/programmi-lisciotradizionale/1410-elenco-figurazioni-mazurca-classe-a-pd/file'],
+        ['Mazurca: giro naturale in camminata con perno a destra — FIDS', 'https://www.federdanza.it/area-sport/danze-regionali/liscio-tradizionale/programmi-lisciotradizionale/scheda-tecnica-figurazioni/1399-mazurca-giro-naturale-in-camminata-con-perno-a-destra/file'],
+        ['Mazurca: fallaway in promenade (rise and fall) — FIDS', 'https://www.federdanza.it/documenti-fids/settore-tecnico/danze-regionali/liscio-tradizionale/scheda-tecnica-figurazioni/1398-mazurca-fallaway-in-promenade/file'],
+        ['La mazurca (16-bar parts, passo stop) — balloliscio.it', 'http://www.balloliscio.it/balli_principali.htm']],
+      hits: mazurca() }
   ];
 })();
