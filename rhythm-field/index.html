@@ -995,6 +995,24 @@ var FOOT_PATH = (function () {   // a bare right foot, heel at -0.5, toes at +0.
   var toes = [[0.44, -0.11, 0.075, 0.06], [0.45, -0.02, 0.045, 0.035], [0.42, 0.045, 0.04, 0.032], [0.38, 0.097, 0.036, 0.03], [0.32, 0.14, 0.032, 0.028]];
   return { sole: sole, toes: toes };
 })();
+function drawFootTarget(ctx, fp, foot, rgb, alpha, d) {   // where a foot will land: a dashed outline on the floor
+  var Lm = FL.foot, mir = foot === 'L' ? -1 : 1, c = Math.cos(fp.h), s_ = Math.sin(fp.h);
+  onPlane(ctx, fp.x, fp.y, 0); ctx.transform(c * Lm, s_ * Lm, s_ * Lm * mir, -c * Lm * mir, 0, 0);
+  var lw = ctx.getTransform(), scl = Math.hypot(lw.a, lw.b) || 1;
+  ctx.lineWidth = 1.2 * d / scl; ctx.setLineDash([4 * d / scl, 3 * d / scl]); ctx.strokeStyle = 'rgba(' + rgb + ',' + alpha + ')';
+  ctx.stroke(FOOT_PATH.sole); FOOT_PATH.toes.forEach(function (t) { ctx.beginPath(); ctx.ellipse(t[0], t[1], t[2], t[3], 0, 0, 7); ctx.stroke(); });
+  ctx.setLineDash([]); ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+function drawStepPath(ctx, A, B, C, rgb, alpha, d) {   // the curve a foot will travel, on the floor, with an arrowhead where it lands
+  ctx.strokeStyle = 'rgba(' + rgb + ',' + alpha + ')'; ctx.lineWidth = 1.4 * d; ctx.setLineDash([5 * d, 4 * d]); ctx.beginPath();
+  var last, prev;
+  for (var i = 0; i <= 24; i++) { var u = i / 24 * 0.86, x = (1 - u) * (1 - u) * A.x + 2 * u * (1 - u) * C.x + u * u * B.x, y = (1 - u) * (1 - u) * A.y + 2 * u * (1 - u) * C.y + u * u * B.y, p = fproj(x, y, 0);
+    prev = last; last = p; i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); }
+  ctx.stroke(); ctx.setLineDash([]);
+  if (prev) { var dx = last.x - prev.x, dy = last.y - prev.y, L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+    ctx.fillStyle = 'rgba(' + rgb + ',' + alpha + ')'; ctx.beginPath(); ctx.moveTo(last.x + dx * 7 * d, last.y + dy * 7 * d);
+    ctx.lineTo(last.x - dx * 4 * d + dy * 5 * d, last.y - dy * 4 * d - dx * 5 * d); ctx.lineTo(last.x - dx * 4 * d - dy * 5 * d, last.y - dy * 4 * d + dx * 5 * d); ctx.closePath(); ctx.fill(); }
+}
 function drawFootOutline(ctx, fp, foot, rgb, d) {   // the foot itself, outlined, at its height; a soft shadow on the floor while it is in the air
   var Lm = FL.foot, mir = foot === 'L' ? -1 : 1, c = Math.cos(fp.h), s_ = Math.sin(fp.h);
   var draw = function (z, fill, alpha) {
@@ -1301,6 +1319,17 @@ function drawFloor() {
   }
   var who_ = [FLO.me]; if (FLO.partner) who_.unshift(FLO.me === 'lead' ? 'follow' : 'lead');
   var cool = function (w) { return w !== FLO.me; }, frac_ = (tNow - flT(F, g)) / Math.max(1e-6, flT(F, g + 1) - flT(F, g));
+  // where the feet are going: the next step (and, fainter, the one after) as a dashed path to a dashed outline where it lands
+  who_.forEach(function (w) {
+    var rgb = cool(w) ? '140,190,240' : '235,205,160';
+    [[1, 0.75], [2, 0.3]].forEach(function (ka) {
+      var k = g + ka[0], m = flMove(F, k, w); if (m.kind === 'hop') return;
+      var A = flFootAt(F, k - 1, w, m.foot), B = flLanding(F, k, w), sd = flFootAt(F, k - 1, w, m.foot === 'L' ? 'R' : 'L'), C = flSwingCtrl(A, B, sd);
+      drawStepPath(ctx, A, B, C, rgb, ka[1] * 0.8, d); drawFootTarget(ctx, B, m.foot, rgb, ka[1], d);
+      if (!labelsOff && ka[0] === 1) { var q = fproj(B.x, B.y, 0); ctx.fillStyle = 'rgba(' + rgb + ',0.8)'; ctx.font = Math.min(11 * d, W * 0.024) + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(m.foot + ' ' + m.kind, q.x, q.y - 0.18 * fview.Fp / q.depth); }
+    });
+  });
   // the feet: pressure where they touch the floor, and every foot outlined where it is, gliding through the air when it moves
   who_.forEach(function (w) { ['L', 'R'].forEach(function (ft) {
     var fp = flFootPose(F, w, ft, g, tNow);
