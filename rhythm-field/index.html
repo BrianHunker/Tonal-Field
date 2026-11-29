@@ -840,9 +840,7 @@ function flFrame(F, t) {   // couple centre and leader heading at time t (pulses
   for (var j = 0; j < n; j++) { if (st[j][0] <= r + 1e-9) { prevT = st[j][0]; prevTurn = flTurnAt(F, j); } else { nextT = st[j][0]; nextTurn = flTurnAt(F, j); break; } }
   if (nextT === null) { nextT = st[0][0] + F.cycle; nextTurn = flTurnAt(F, 0) + per; }
   var u = (r - prevT) / (nextT - prevT), e = u * u * (3 - 2 * u), turn = cyc * per + prevTurn + (nextTurn - prevTurn) * e;
-  if (!FLO.travel) return { c: [0, 0], h: Math.PI / 2 - turn * Math.PI / 180, base: Math.PI / 2 };
-  var lp = lodPoint((t / F.cycle) * F.travel - 0.0);
-  return { c: [lp.x, lp.y], h: lp.h - turn * Math.PI / 180, base: lp.h };
+  return { c: [0, 0], h: Math.PI / 2 - turn * Math.PI / 180, base: Math.PI / 2 };   // the dancers' own frame; flXform places it on the floor
 }
 function flBody(fr, who) {   // closed hold: face to face, each a little to the other's right
   var c = Math.cos(fr.h), s_ = Math.sin(fr.h), sg = who === 'lead' ? -1 : 1;
@@ -856,23 +854,76 @@ var flMemo = {}, flMemoKey = '';
 function flMove(F, g, who) { var n = F.steps.length, j = g - Math.floor(g / n) * n, row = F.steps[j], wi = who === 'lead' ? 0 : 1;
   return { foot: row[1 + 2 * wi], kind: row[2 + 2 * wi], fw: flFootwork(F, who, j, row[2 + 2 * wi]), j: j }; }
 function flHeadAt(F, g, who) { var fr = flFrame(F, flT(F, g) + 1e-6); return who === 'lead' ? fr.h : fr.h + Math.PI; }
-function flLanding(F, g, who) {   // where the foot moved on step g lands (memoised)
-  var key = who + g; if (flMemo[key]) return flMemo[key];
-  var mv = flMove(F, g, who), fr = flFrame(F, flT(F, g) + 1e-6), h = who === 'lead' ? fr.h : fr.h + Math.PI;
-  var f = [Math.cos(h), Math.sin(h)], l = [-f[1], f[0]], sg = mv.foot === 'L' ? 1 : -1, b = flBody(fr, who), P;
-  if (mv.kind === 'fwd') P = { x: b[0] + FL.stride * f[0] + sg * FL.w * l[0], y: b[1] + FL.stride * f[1] + sg * FL.w * l[1] };
-  else if (mv.kind === 'back') P = { x: b[0] - FL.stride * f[0] + sg * FL.w * l[0], y: b[1] - FL.stride * f[1] + sg * FL.w * l[1] };
-  else if (mv.kind === 'side') P = { x: b[0] + sg * FL.side * l[0], y: b[1] + sg * FL.side * l[1] };
-  else if (mv.kind === 'close') { var o = flFootAt(F, g - 1, who, mv.foot === 'L' ? 'R' : 'L'); P = { x: o.x + sg * 2 * FL.w * l[0], y: o.y + sg * 2 * FL.w * l[1] }; }
-  else P = null;
-  if (P) P.h = h;
-  flMemo[key] = P; return P;
+/* Each landing is placed exactly from the foot that stays down, in the dancer's own frame for that
+   step: forward or back is a stride along the facing, a side step goes out to that foot's side, a
+   close lands beside the standing foot, the feet keeping hip width. Nothing else moves a foot.
+   The leader's feet are simulated; the follower's mirror his across the hold (her left foot opposite
+   his right, her right opposite his left, a hold's width in front of him as he faced when he placed
+   that foot), so the two stay face to face and she circles with him as they turn.
+   A figure that turns a whole number of times per cycle (the natural turn) travels: each cycle
+   carries the couple the same distance in the same direction. In place, that travel is taken out
+   continuously, as if the floor were a treadmill under you, so the steps stay true and you stay at
+   the centre. Travelling, the same pattern is carried along the line of dance at its own natural
+   speed. A figure whose turn per cycle is not whole circles about a fixed point, so it stays put. */
+function flStepOnce(F, k, st) {   // the leader's feet after step k, from the feet before it
+  var mv = flMove(F, k, 'lead'), h = flFrame(F, flT(F, k) + 1e-6).h, f = [Math.cos(h), Math.sin(h)], l = [-f[1], f[0]];
+  var other = mv.foot === 'L' ? 'R' : 'L', sg = mv.foot === 'L' ? 1 : -1, sd = st[other], P = null, hw = 2 * FL.w, Ls = FL.stride * 1.8, Sd = FL.side * 1.5;
+  if (mv.kind === 'fwd') P = { x: sd.x + Ls * f[0] + sg * hw * l[0], y: sd.y + Ls * f[1] + sg * hw * l[1] };
+  else if (mv.kind === 'back') P = { x: sd.x - Ls * f[0] + sg * hw * l[0], y: sd.y - Ls * f[1] + sg * hw * l[1] };
+  else if (mv.kind === 'side') P = { x: sd.x + sg * (hw + Sd) * l[0], y: sd.y + sg * (hw + Sd) * l[1] };
+  else if (mv.kind === 'close') P = { x: sd.x + sg * hw * l[0], y: sd.y + sg * hw * l[1] };
+  var ns = { L: Object.assign({}, st.L, { h: h }), R: Object.assign({}, st.R, { h: h }), P: null };
+  if (P) { P.h = h; P.hl = h; ns[mv.foot] = P; ns.P = P; }
+  return ns;
 }
-function flFootAt(F, g, who, ft) {   // where foot ft of dancer who stands after step g (it swivels to the current heading)
-  for (var q = g; q > g - 16; q--) { var mv = flMove(F, q, who); if (mv.foot === ft && mv.kind !== 'hop') { var P = flLanding(F, q, who); return { x: P.x, y: P.y, h: flHeadAt(F, g, who) }; } }
-  var fr = flFrame(F, flT(F, g)), b = flBody(fr, who), h = who === 'lead' ? fr.h : fr.h + Math.PI, sg = ft === 'L' ? 1 : -1;
-  return { x: b[0] - sg * FL.w * Math.sin(h), y: b[1] + sg * FL.w * Math.cos(h), h: h };
+function flModel(F) {   // one settled cycle of the leader's feet, and the map that carries one cycle to the next
+  var key = flMemoKey; if (F._model && F._model.key === key) return F._model;
+  var n = F.steps.length, h0 = Math.PI / 2, w = FL.w;
+  var st = { L: { x: -w, y: 0, h: h0, hl: h0 }, R: { x: w, y: 0, h: h0, hl: h0 } }, cyc1 = [], start1 = null, start2 = null;
+  for (var k = 0; k < 3 * n; k++) {
+    if (k === n) start1 = JSON.parse(JSON.stringify(st));
+    if (k === 2 * n) start2 = JSON.parse(JSON.stringify(st));
+    st = flStepOnce(F, k, st); if (k >= n && k < 2 * n) cyc1.push(JSON.parse(JSON.stringify(st)));
+  }
+  var Th = -flTurnAt(F, n - 1) * Math.PI / 180, c = Math.cos(Th), s_ = Math.sin(Th);
+  var D = [start2.L.x - (c * start1.L.x - s_ * start1.L.y), start2.L.y - (s_ * start1.L.x + c * start1.L.y)];
+  var whole = Math.abs(Math.sin(Th / 2)) < 1e-6, Cn = null;
+  if (!whole) { var a = 1 - c, b = s_, det = a * a + b * b; Cn = [(a * D[0] - b * D[1]) / det, (b * D[0] + a * D[1]) / det]; }   // fixed point of p → R p + D
+  var mid = cyc1.reduce(function (m, q) { return [m[0] + (q.L.x + q.R.x) / (2 * n), m[1] + (q.L.y + q.R.y) / (2 * n)]; }, [0, 0]);
+  F._model = { key: key, cyc1: cyc1, Th: Th, D: D, whole: whole, Cn: Cn, mid: mid, n: n };
+  return F._model;
 }
+function flCarry(M, p, c) {   // apply the cycle map c times to a point (c may be negative)
+  if (M.whole) return { x: p.x + c * M.D[0], y: p.y + c * M.D[1] };
+  var a = c * M.Th, co = Math.cos(a), si = Math.sin(a), dx = p.x - M.Cn[0], dy = p.y - M.Cn[1];
+  return { x: M.Cn[0] + co * dx - si * dy, y: M.Cn[1] + si * dx + co * dy };
+}
+function flSim(F, g, who) {   // feet after step g, in the dancers' own coordinates
+  var M = flModel(F), n = M.n, cyc = Math.floor(g / n), j = g - cyc * n, rec = M.cyc1[j], dc = cyc - 1, rot = dc * M.Th;
+  var tf = function (p) { if (!p) return null; var q = flCarry(M, p, dc); q.h = p.h + rot; q.hl = (p.hl === undefined ? p.h : p.hl) + rot; return q; };
+  var st = { L: tf(rec.L), R: tf(rec.R), P: tf(rec.P) };
+  if (who === 'lead') return st;
+  var her = function (his) { var f = [Math.cos(his.hl), Math.sin(his.hl)], l = [-f[1], f[0]];   // opposite him, a hold's width in front, a little to his right
+    return { x: his.x + 2 * FL.d * f[0] - 2 * FL.off * l[0], y: his.y + 2 * FL.d * f[1] - 2 * FL.off * l[1], h: his.h + Math.PI }; };
+  var mvF = flMove(F, g, 'follow');
+  return { L: her(st.R), R: her(st.L), P: mvF.kind === 'hop' ? null : her(mvF.foot === 'L' ? st.R : st.L) };
+}
+var flNowT = 0;
+function flXform(p, t) {   // own coordinates → floor: in place takes the travel out; travelling carries it along the line of dance
+  var M = flModel(F_cur()), q;
+  if (M.whole) { var u = t / F_cur().cycle; q = { x: p.x - M.D[0] * (u - 1.5) - M.mid[0], y: p.y - M.D[1] * (u - 1.5) - M.mid[1] }; }   // cycle 1's average place sits at the centre
+  else q = { x: p.x - M.Cn[0], y: p.y - M.Cn[1] };
+  var h = p.h;
+  if (FLO.travel && M.whole) {
+    var sp = Math.hypot(M.D[0], M.D[1]), lp = lodPoint(sp * t / F_cur().cycle), rot = sp > 1e-6 ? lp.h - Math.atan2(M.D[1], M.D[0]) : 0, c = Math.cos(rot), s_ = Math.sin(rot);
+    q = { x: lp.x + c * q.x - s_ * q.y, y: lp.y + s_ * q.x + c * q.y }; h += rot;
+  }
+  q.h = h; return q;
+}
+function F_cur() { return S.floor; }
+function flLanding(F, g, who) { var P = flSim(F, g, who).P; return P ? flXform(P, flNowT) : null; }
+function flFootAt(F, g, who, ft) { var p = flSim(F, g, who)[ft]; return flXform(p, flNowT); }
+function flHeadAt(F, g, who) { var fr = flFrame(F, flT(F, g) + 1e-6); return flXform({ x: 0, y: 0, h: who === 'lead' ? fr.h : fr.h + Math.PI }, flNowT).h; }
 /* where the pressure sits on a bare foot (right foot; the left is its mirror). Units: foot lengths,
    x toward the toes, y toward the outside of the foot. [x, y, radius, zone] */
 var SOLE = [[-0.36, 0.0, 0.13, 'heel'], [-0.07, 0.11, 0.085, 'mid'], [0.18, -0.085, 0.13, 'ball'], [0.14, 0.09, 0.11, 'ball'],
@@ -1151,7 +1202,10 @@ function drawFloor() {
   var mk = S.id + (FLO.travel ? 'T' : 'P') + FLO.turn; if (mk !== flMemoKey) { flMemo = {}; flMemoKey = mk; }
   var P = phaseTotal(), tNow = P < 0 ? 0 : P * N, n = F.steps.length;
   var g = Math.floor(tNow / F.cycle) * n - 1; while (flT(F, g + 1) <= tNow + 1e-9) g++; while (flT(F, g) > tNow + 1e-9) g--;
-  var fr = flFrame(F, tNow);
+  flNowT = tNow;
+  var fr0 = flFrame(F, tNow), fr = { h: flXform({ x: 0, y: 0, h: fr0.h }, tNow).h, base: flXform({ x: 0, y: 0, h: Math.PI / 2 }, tNow).h };
+  var cc = (function () { var a = flFootAt(F, g, 'lead', 'L'), b = flFootAt(F, g, 'lead', 'R'); return [(a.x + b.x) / 2 + FL.d * Math.cos(fr.h), (a.y + b.y) / 2 + FL.d * Math.sin(fr.h)]; })();
+  fr.c = cc;
   var bodyOn = BODY_PARTS.some(function (k) { return FLO.body[k]; });
   fview = { W: W, H: H, tx: fr.c[0], ty: fr.c[1], tz: bodyOn ? 0.62 : 0, yaw: fcam.yaw, pitch: fcam.pitch, D: (bodyOn ? 3.3 : 1.35) / fcam.zoom, Fp: Math.min(W, H) * 0.95 };
   // the floor: a 5 m square with a 0.5 m grid and a border
@@ -1206,6 +1260,7 @@ function drawFloor() {
     dx /= L_; dy /= L_; ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(last.x - 9 * d * dx + 5 * d * dy, last.y - 9 * d * dy - 5 * d * dx); ctx.moveTo(last.x, last.y); ctx.lineTo(last.x - 9 * d * dx - 5 * d * dy, last.y - 9 * d * dy + 5 * d * dx); ctx.stroke();
   }
   hint.textContent = labelsOff ? '' : (P < 0 ? 'press play · ' : '') + (F.say ? F.say[flMove(F, g, FLO.me).j] : '');
+  window.__dbg = function (t) { flNowT = t; var gg = Math.floor(t / F.cycle) * n - 1; while (flT(F, gg + 1) <= t + 1e-9) gg++; while (flT(F, gg) > t + 1e-9) gg--; var o = { g: gg, mv: flMove(F, gg, 'lead') }; ['L','R'].forEach(function (ft) { o['w' + ft] = +flWeight(F, 'lead', ft, gg, t).toFixed(2); var p = flFootAt(F, gg, 'lead', ft); o['p' + ft] = [+p.x.toFixed(2), +p.y.toFixed(2), Math.round(p.h * 180 / Math.PI)]; }); return o; };
 }
 (function floorOrbit() {
   var pts = {}, moved = false;
