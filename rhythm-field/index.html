@@ -189,6 +189,7 @@ body.fit .paper h3 span { display: none; }
         <button id="flPartner" title="Show your partner's mirrored steps (cool colours)">partner</button>
         <button id="flTravel" title="Travel along the line of dance instead of dancing in place">travel</button>
         <span class="bodymenu"><button id="flBody" title="Show the dancers' joints">body ▾</button><span class="bodylist hidden" id="flBodyList"></span></span>
+        <span class="flstep"><button id="flPrev" title="Back one step">◀ step</button><button id="flNext" title="Forward one step">step ▶</button></span>
         <span id="flturn"><span>turn</span><button id="flT100" title="The figure's full turn">full</button><button id="flT75">¾</button><button id="flT50">½</button><button id="flT25">¼</button><button id="flT0" title="No turn">0</button></span></div></div>
   </div>
   <div id="cardcol">
@@ -922,7 +923,7 @@ function flSim(F, g, who) {   // feet after step g, in the dancers' own coordina
   });
   return out;
 }
-var flNowT = 0;
+var flNowT = 0, flManualT = 0;
 function flXform(p, t) {   // own coordinates → floor: in place takes the travel out; travelling carries it along the line of dance
   var M = flModel(F_cur()), q;
   if (M.whole) { var u = t / F_cur().cycle; q = FLO.travel ? { x: p.x - M.D[0] * (u - 1.5) - M.mid[0], y: p.y - M.D[1] * (u - 1.5) - M.mid[1] } : { x: p.x - M.mid[0], y: p.y - M.mid[1] }; }
@@ -1291,7 +1292,8 @@ function drawFloor() {
     lines.forEach(function (ln, i) { ctx.fillText(ln, W / 2, H / 2 + (i - (lines.length - 1) / 2) * 22 * d); }); hint.textContent = ''; return;
   }
   var mk = S.id + (FLO.travel ? 'T' : 'P') + FLO.turn; if (mk !== flMemoKey) { flMemo = {}; flMemoKey = mk; }
-  var P = phaseTotal(), tNow = P < 0 ? 0 : P * N, n = F.steps.length;
+  var P = phaseTotal(), tNow = P < 0 ? flManualT : P * N, n = F.steps.length;
+  if (P >= 0) flManualT = tNow;   // remember where playback was, so the step buttons carry on from there
   var g = Math.floor(tNow / F.cycle) * n - 1; while (flT(F, g + 1) <= tNow + 1e-9) g++; while (flT(F, g) > tNow + 1e-9) g--;
   flNowT = tNow;
   var fr0 = flFrame(F, tNow), fr = { h: flXform({ x: 0, y: 0, h: fr0.h }, tNow).h, base: flXform({ x: 0, y: 0, h: Math.PI / 2 }, tNow).h };
@@ -1350,7 +1352,7 @@ function drawFloor() {
     ctx.fillStyle = '#8a887f'; ctx.font = Math.min(12 * d, W * 0.026) + 'px IBM Plex Mono, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ['L', 'R'].forEach(function (ft) { var p = me[ft], side = ft === 'L' ? 1 : -1, hh = p.h + side * Math.PI / 2, q = fproj(p.x + 0.14 * Math.cos(hh), p.y + 0.14 * Math.sin(hh)); ctx.fillText(ft, q.x, q.y); });
     ctx.fillStyle = '#6f6d66'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    ctx.fillText((FLO.travel ? 'travelling: line of dance' : endless ? 'this figure travels (about ' + Math.hypot(Mo.D[0], Mo.D[1]).toFixed(1) + ' m per cycle) · the view follows' : 'in place') + ' · ' + F.name, 10 * d, 62 * d);
+    ctx.fillText((FLO.travel ? 'travelling: line of dance' : endless ? 'travels ~' + Math.hypot(Mo.D[0], Mo.D[1]).toFixed(1) + ' m a cycle · view follows' : 'in place') + ' · ' + F.name, 10 * d, 62 * d);
     ctx.textAlign = 'left'; ctx.fillText('drag to orbit · scroll to zoom · double-click to reset', 10 * d, 78 * d);
   }
   // facing: a chevron on the floor in front of you
@@ -1363,7 +1365,7 @@ function drawFloor() {
     ctx.stroke(); var pre = fproj(fr.c[0] + 0.5 * Math.cos(a1 + 0.12), fr.c[1] + 0.5 * Math.sin(a1 + 0.12)), dx = last.x - pre.x, dy = last.y - pre.y, L_ = Math.hypot(dx, dy) || 1;
     dx /= L_; dy /= L_; ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(last.x - 9 * d * dx + 5 * d * dy, last.y - 9 * d * dy - 5 * d * dx); ctx.moveTo(last.x, last.y); ctx.lineTo(last.x - 9 * d * dx - 5 * d * dy, last.y - 9 * d * dy + 5 * d * dx); ctx.stroke();
   }
-  hint.textContent = labelsOff ? '' : (P < 0 ? 'press play · ' : '') + (F.say ? F.say[flMove(F, g, FLO.me).j] : '');
+  hint.textContent = labelsOff ? '' : (P < 0 ? 'step ' + (flMove(F, g, FLO.me).j + 1) + ' of ' + n + ' · ' : '') + (F.say ? F.say[flMove(F, g, FLO.me).j] : '');
 
 }
 (function floorOrbit() {
@@ -1396,6 +1398,19 @@ function floorOpts() {
     floorOpts();
   };
 });
+/* step buttons: stop playback and move to the next or previous step, shown with the weight just taken on the new
+   foot and nothing yet lifted, so each press is one clear change of weight */
+function floorStep(dir) {
+  var F = S && S.floor; if (!F) return;
+  if (playing) stop();
+  var n = F.steps.length, t = flManualT, g = Math.floor(t / F.cycle) * n - 1;
+  while (flT(F, g + 1) <= t + 1e-9) g++; while (flT(F, g) > t + 1e-9) g--;
+  var k = g + dir; flManualT = flT(F, k) + 0.45 * (flT(F, k + 1) - flT(F, k));
+  if (flManualT < 0) flManualT += Math.ceil(-flManualT / (N || F.cycle)) * (N || F.cycle);
+  drawFloor();
+}
+document.getElementById('flPrev').onclick = function () { floorStep(-1); };
+document.getElementById('flNext').onclick = function () { floorStep(1); };
 [1, 0.75, 0.5, 0.25, 0].forEach(function (v) { document.getElementById('flT' + Math.round(v * 100)).onclick = function () { FLO.turn = v; floorOpts(); }; });
 (function () {
   var list = document.getElementById('flBodyList'), names = { muscles: 'muscles (light up when working)', ankles: 'ankles', knees: 'knees', hips: 'hips', torso: 'torso', shoulders: 'shoulders', elbows: 'elbows', wrists: 'wrists', fingers: 'finger joints', head: 'head' };
@@ -1722,6 +1737,7 @@ function drawCard() {
 
 /* ── LOAD A STEP ────────────────────────────────────────────────────────────── */
 function loadStep(i, keepState) {
+  if (typeof flManualT !== 'undefined') flManualT = 0;
   var was = playing, resumeTau = (playing && rampRun && keepState) ? AC.currentTime - startTime : null; if (playing) stop();
   if (S !== STEPS[i]) { region = null; odoTime = 0; odoLoops = 0; showOdo(); }
   stepIx = i; S = STEPS[i]; localStorage.setItem('rf.step', S.n);
