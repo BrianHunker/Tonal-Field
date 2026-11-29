@@ -816,7 +816,7 @@ function drawTunnel(pos) {
 function phaseTotal() { if (!playing) return -1; var x = phaseAt(AC.currentTime); return x < 0 ? -1 : x; }
 var FLO = { me: 'lead', partner: false, travel: false, turn: 1 };   // turn: fraction of the figure's own turn
 try { var fo = JSON.parse(localStorage.getItem('rf.floor') || 'null'); if (fo) for (var kk in fo) FLO[kk] = fo[kk]; } catch (e) {}
-var FL = { stride: 0.17, side: 0.17, w: 0.075, d: 0.15, off: 0.07, foot: 0.25, size: 5, lodA: 1.4, lodR: 0.7 };
+var FL = { stride: 0.17, side: 0.17, w: 0.095, d: 0.15, off: 0.07, foot: 0.25, size: 5, lodA: 1.4, lodR: 0.7 };
 var fcam = { yaw: 0, pitch: 0.95, zoom: 1 };
 function fcamReset() { fcam.yaw = 0; fcam.pitch = 0.95; fcam.zoom = 1; }
 /* the line of dance: a rounded square, 1.1 m in from the walls, run counter-clockwise */
@@ -903,10 +903,24 @@ function flSim(F, g, who) {   // feet after step g, in the dancers' own coordina
   var tf = function (p) { if (!p) return null; var q = flCarry(M, p, dc); q.h = p.h + rot; q.hl = (p.hl === undefined ? p.h : p.hl) + rot; return q; };
   var st = { L: tf(rec.L), R: tf(rec.R), P: tf(rec.P) };
   if (who === 'lead') return st;
-  var her = function (his) { var f = [Math.cos(his.hl), Math.sin(his.hl)], l = [-f[1], f[0]];   // opposite him, a hold's width in front, a little to his right
-    return { x: his.x + 2 * FL.d * f[0] - 2 * FL.off * l[0], y: his.y + 2 * FL.d * f[1] - 2 * FL.off * l[1], h: his.h + Math.PI }; };
-  var mvF = flMove(F, g, 'follow');
-  return { L: her(st.R), R: her(st.L), P: mvF.kind === 'hop' ? null : her(mvF.foot === 'L' ? st.R : st.L) };
+  // the follower: each of her landings is placed opposite his body as it stands after that step (a hold's width
+  // in front of him, half a stance to his right so his right foot tracks between hers), then her own step from there
+  var herLand = function (k) {
+    var a_ = flSim(F, k, 'lead'), mid = [(a_.L.x + a_.R.x) / 2, (a_.L.y + a_.R.y) / 2], h = a_.L.h, f = [Math.cos(h), Math.sin(h)], l = [-f[1], f[0]];
+    var mv = flMove(F, k, 'follow'), fh = [-f[0], -f[1]], lh = [-l[0], -l[1]], sg = mv.foot === 'L' ? 1 : -1, c = [mid[0] + 2.2 * FL.d * f[0] - FL.w * l[0], mid[1] + 2.2 * FL.d * f[1] - FL.w * l[1]];
+    if (mv.kind === 'close' || mv.kind === 'side') {   // a close or side step is taken from her own standing foot, like his
+      var oth = mv.foot === 'L' ? 'R' : 'L', sd = null;
+      for (var q2 = k - 1; q2 > k - 2 * n - 2; q2--) { var m2 = flMove(F, q2, 'follow'); if (m2.foot === oth && m2.kind !== 'hop') { sd = herLand(q2); break; } }
+      if (sd) { var dist = mv.kind === 'close' ? 2 * FL.w : 2 * FL.w + FL.side * 1.5; return { x: sd.x + sg * dist * lh[0], y: sd.y + sg * dist * lh[1], h: h + Math.PI, kind: mv.kind, foot: mv.foot }; }
+    }
+    var A_ = mv.kind === 'fwd' ? 0.16 : mv.kind === 'back' ? -0.16 : 0, B_ = mv.kind === 'side' ? FL.w + 0.12 : FL.w;
+    return { x: c[0] + A_ * fh[0] + sg * B_ * lh[0], y: c[1] + A_ * fh[1] + sg * B_ * lh[1], h: h + Math.PI, kind: mv.kind, foot: mv.foot };
+  };
+  var out = { P: null };
+  ['L', 'R'].forEach(function (ft) {
+    for (var q = g; q > g - 2 * n - 2; q--) { var m = flMove(F, q, 'follow'); if (m.foot === ft && m.kind !== 'hop') { var P = herLand(q); out[ft] = { x: P.x, y: P.y, h: st.L.h + Math.PI }; if (q === g) out.P = P; return; } }
+  });
+  return out;
 }
 var flNowT = 0;
 function flXform(p, t) {   // own coordinates → floor: in place takes the travel out; travelling carries it along the line of dance
@@ -983,8 +997,9 @@ function footPressure(F, who, ft, g, tNow) {
   var heel = fw === 'HT' ? 1 - 0.6 * smoo(since / 0.5) : fw === 'TH' ? 0.6 * smoo((since - 0.35) / 0.4) : fw === 'F' ? 0.55 : 0;
   var ball = fw === 'HT' ? 0.35 + 0.65 * smoo(since / 0.4) : 1, leaving = mv.kind !== 'hop' && mv.foot !== ft;
   if (leaving) heel *= 1 - smoo(s / (tr * 0.6));
-  var rest = mv.kind === 'hop' ? 0 : 0.2 * (1 - w);
-  return { heel: w * heel, ball: Math.max(rest, w * ball), toe: Math.max(rest, w * (0.55 + 0.45 * ball) * (leaving ? 1 : 0.9)) };
+  var nxm = flMove(F, g + 1, who), air = nxm.foot === ft && nxm.kind !== 'hop' ? smoo((s - 0.5) / 0.12) : 0;   // lifted and swinging: off the floor
+  var rest = mv.kind === 'hop' ? 0 : 0.2 * (1 - w) * (1 - air);
+  return { heel: w * heel * (1 - air), ball: Math.max(rest, w * ball * (1 - air)), toe: Math.max(rest, w * (0.55 + 0.45 * ball) * (leaving ? 1 : 0.9) * (1 - air)) };
 }
 /* ── BODY ─────────────────────────────────────────────────────────────────────
    A stick figure for each dancer, built from the feet: the ankles follow the feet (a moving foot
@@ -1003,10 +1018,22 @@ function flWeight(F, who, ft, g, tNow) {
   if (mv.kind === 'hop') return mv.foot === ft ? 1 : 0;
   return mv.foot === ft ? smoo(s / tr) : 1 - smoo(s / tr);
 }
+function flSwingCtrl(A, B, sd) {   // the swinging foot curves round the standing foot instead of passing over it
+  var ex = B.x - A.x, ey = B.y - A.y, el2 = ex * ex + ey * ey || 1e-9, t = Math.max(0.15, Math.min(0.85, ((sd.x - A.x) * ex + (sd.y - A.y) * ey) / el2));
+  var px = A.x + ex * t, py = A.y + ey * t, vx = px - sd.x, vy = py - sd.y, dv = Math.hypot(vx, vy), clr = 0.3;
+  if (dv >= clr) return { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
+  if (dv < 1e-6) { var el = Math.sqrt(el2); vx = -ey / el; vy = ex / el; dv = 1; }
+  var T = { x: sd.x + vx / dv * clr, y: sd.y + vy / dv * clr }, k = 2 * t * (1 - t);
+  return { x: (T.x - (1 - t) * (1 - t) * A.x - t * t * B.x) / k, y: (T.y - (1 - t) * (1 - t) * A.y - t * t * B.y) / k };
+}
 function flAnkle(F, who, ft, g, tNow, k) {   // ankle point: over the heel, lifted while the foot swings to its next landing
   var t0 = flT(F, g), t1 = flT(F, g + 1), s = (tNow - t0) / (t1 - t0), S0 = flFootAt(F, g, who, ft), pos = { x: S0.x, y: S0.y, h: S0.h }, lift = 0;
   var nx = flMove(F, g + 1, who), mv = flMove(F, g, who);
-  if (nx.foot === ft && nx.kind !== 'hop') { var Lp = flLanding(F, g + 1, who), u = smoo((s - 0.5) / 0.5); pos = { x: S0.x + (Lp.x - S0.x) * u, y: S0.y + (Lp.y - S0.y) * u, h: S0.h + (Lp.h - S0.h) * u }; lift = 0.07 * Math.sin(Math.PI * u); }
+  if (nx.foot === ft && nx.kind !== 'hop') {
+    var Lp = flLanding(F, g + 1, who), u = smoo((s - 0.5) / 0.5), sd = flFootAt(F, g, who, ft === 'L' ? 'R' : 'L'), C = flSwingCtrl(S0, Lp, sd);
+    pos = { x: (1 - u) * (1 - u) * S0.x + 2 * u * (1 - u) * C.x + u * u * Lp.x, y: (1 - u) * (1 - u) * S0.y + 2 * u * (1 - u) * C.y + u * u * Lp.y, h: S0.h + (Lp.h - S0.h) * u };
+    lift = 0.07 * Math.sin(Math.PI * u);
+  }
   if (mv.kind === 'hop' && s < 0.6) lift += 0.05 * Math.sin(Math.PI * s / 0.6);
   var back = 0.07 * k;   // the ankle sits above the back of the foot
   return [pos.x - back * Math.cos(pos.h), pos.y - back * Math.sin(pos.h), 0.08 * k + lift, pos.h];
@@ -1260,7 +1287,7 @@ function drawFloor() {
     dx /= L_; dy /= L_; ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(last.x - 9 * d * dx + 5 * d * dy, last.y - 9 * d * dy - 5 * d * dx); ctx.moveTo(last.x, last.y); ctx.lineTo(last.x - 9 * d * dx - 5 * d * dy, last.y - 9 * d * dy + 5 * d * dx); ctx.stroke();
   }
   hint.textContent = labelsOff ? '' : (P < 0 ? 'press play · ' : '') + (F.say ? F.say[flMove(F, g, FLO.me).j] : '');
-  window.__dbg = function (t) { flNowT = t; var gg = Math.floor(t / F.cycle) * n - 1; while (flT(F, gg + 1) <= t + 1e-9) gg++; while (flT(F, gg) > t + 1e-9) gg--; var o = { g: gg, mv: flMove(F, gg, 'lead') }; ['L','R'].forEach(function (ft) { o['w' + ft] = +flWeight(F, 'lead', ft, gg, t).toFixed(2); var p = flFootAt(F, gg, 'lead', ft); o['p' + ft] = [+p.x.toFixed(2), +p.y.toFixed(2), Math.round(p.h * 180 / Math.PI)]; }); return o; };
+
 }
 (function floorOrbit() {
   var pts = {}, moved = false;
