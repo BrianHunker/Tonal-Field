@@ -118,17 +118,6 @@ body.fit .lower .paper { margin-bottom: 0; overflow: hidden; flex: none; }
 main.noguide { justify-items: center; }
 main.noguide #cardcol { display: none; }
 .ringbox { touch-action: none; }
-.floorbox { touch-action: none; }
-.bodymenu { position: relative; display: inline-block; }
-.bodylist { position: absolute; top: 24px; left: 0; z-index: 5; background: #141416; border: 1px solid #333; border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; min-width: 130px; }
-.bodylist.hidden { display: none; }
-.bodylist label { display: flex; gap: 6px; align-items: center; color: #b8b5aa; cursor: pointer; white-space: nowrap; }
-.bodylist .row { display: flex; gap: 6px; margin-bottom: 3px; }
-.flopts { position: absolute; top: 6px; left: 8px; right: 8px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font: 12px var(--font-mono, monospace); color: #77756c; }
-.flopts > span, #flturn > span { margin: 0 2px 0 6px; } .flopts > span:first-child { margin-left: 0; }
-.flopts button { padding: 2px 7px; font-size: 12px; background: #141416; color: #8a887f; border: 1px solid #333; border-radius: 4px; cursor: pointer; }
-.flopts button.on { color: #f0d890; border-color: #8a7a40; background: #241f10; }
-#flturn { display: inline-flex; gap: 4px; align-items: center; }
 .ringbox:fullscreen { width: 100vw !important; height: 100vh !important; border: none; border-radius: 0; aspect-ratio: auto; }
 .ringbox:-webkit-full-screen { width: 100vw !important; height: 100vh !important; border: none; border-radius: 0; }
 .ringbox.nolabels .ringhint { display: none; }
@@ -136,9 +125,6 @@ body.fit .paper { padding-top: 4px; }
 body.fit .paper h3 { position: absolute; left: 14px; top: 6px; font-size: 11px; z-index: 2; pointer-events: none; }
 body.fit .paper h3 span { display: none; }
 .ringhint { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: #6f6d66; pointer-events: none; }
-.floorinfo { position: absolute; left: 10px; top: 34px; font: 11px var(--font-mono, monospace); color: #6f6d66; pointer-events: none; }
-.floornote { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12%; color: #77756c; font-size: 15px; background: #030304; }
-.floorbox canvas { display: block; width: 100%; height: 100%; }
 .paper h3 span { float: right; text-transform: none; letter-spacing: 0; font-weight: 400; color: #888; }
 </style>
 </head>
@@ -176,7 +162,6 @@ body.fit .paper h3 span { display: none; }
   <button class="view" id="mBar" title="One bar per revolution, advancing bar by bar">Bar</button>
   <button class="view" id="mSpiral" title="The loop wound on a torus: each bar one turn around the tube, the whole loop once around the ring">Spiral</button>
   <button class="view" id="mLock" title="Ride the spiral: the view from inside, travelling along the loop's axis — the bar's clock face spiralling ahead, NOW on the near rim">Lock</button>
-  <button class="view" id="vFloor" title="The dancers' steps on a floor chart, animated with the loop">Floor</button>
   <button class="view on" id="vGuide">Guide</button>
   <button class="view on" id="vStaff">Notation</button>
   <button class="view on" id="vGrid">Pulseblock</button>
@@ -185,15 +170,6 @@ body.fit .paper h3 span { display: none; }
 <main id="main">
   <div class="ringcol">
     <div class="ringbox" id="ringbox"><canvas id="ring"></canvas><div class="ringhint" id="ringhint"></div></div>
-  </div>
-  <div class="floorcol hidden" id="floorcol">
-    <div class="ringbox floorbox" id="floorbox"><canvas id="floor"></canvas><div class="ringhint" id="floorhint"></div><div class="floorinfo" id="floorinfo"></div><div class="floornote hidden" id="floornote"></div>
-      <div class="flopts"><span>I dance</span><button id="flMan">man</button><button id="flWoman">woman</button>
-        <button id="flPartner" title="Show your partner's mirrored steps (cool colours)">partner</button>
-        <button id="flTravel" title="Travel along the line of dance instead of dancing in place">travel</button>
-        <span class="bodymenu"><button id="flBody" title="Show the dancers' joints">body ▾</button><span class="bodylist hidden" id="flBodyList"></span></span>
-        <span class="flstep"><button id="flPrev" title="Back one step">◀ step</button><button id="flNext" title="Forward one step">step ▶</button></span>
-        <span id="flturn"><span>turn</span><button id="flT100" title="The figure's full turn">full</button><button id="flT75">¾</button><button id="flT50">½</button><button id="flT25">¼</button><button id="flT0" title="No turn">0</button></span></div></div>
   </div>
   <div id="cardcol">
     <div class="card" id="card"></div>
@@ -205,8 +181,7 @@ body.fit .paper h3 span { display: none; }
 </section>
 
 <script src="vendor/vexflow-bravura.js?v=4.2.5"></script>
-<script src="steps.js?v=18"></script>
-<script src="dance-model.js?v=3"></script>
+<script src="steps.js?v=20"></script>
 <script>
 (function () {
 'use strict';
@@ -221,11 +196,13 @@ var VOICES = [
   { id: 'htom',    label: 'High Tom',    group: 'pitched', smp: 'htom',    gain: 1.0, key: 'e/5' },
   { id: 'ltom',    label: 'Low Tom',     group: 'pitched', smp: 'ltom',    gain: 1.0, key: 'd/5' },
   { id: 'ftom',    label: 'Floor Tom',   group: 'pitched', smp: 'ltom',    gain: 1.1, key: 'a/4', rate: 0.78 },
+  { id: 'ftomrim', label: 'Floor Tom Rim', group: 'pitched', smp: 'tomrim', gain: 2.6, key: 'a/4/x2' },
   { id: 'crash',   label: 'Crash',       group: 'atonal',  smp: 'crash',   gain: 1.3, key: 'a/5/x2' },
   { id: 'hhopen',  label: 'Open H.H.',   group: 'atonal',  smp: 'hhopen',  gain: 2.6, key: 'f/5/x3', open: 'hh' },
   { id: 'hh',      label: 'Closed H.H.', group: 'atonal',  smp: 'hh',      gain: 3.4, key: 'f/5/x2', choke: 'hh' },
   { id: 'snare',   label: 'Snare',       group: 'atonal',  smp: 'snare',   gain: 1.0, key: 'c/5' },
   { id: 'buzz',    label: 'Snare (buzz)', group: 'atonal', smp: 'buzz',    gain: 1.0, key: 'c/5', tremolo: 3 },
+  { id: 'brush',   label: 'Snare (brushes)', group: 'atonal', smp: 'brush', gain: 2.2, key: 'c/5' },
   { id: 'xstick',  label: 'Cross-Stick', group: 'atonal',  smp: 'xstick',  gain: 1.4, key: 'c/5/x2' },
   { id: 'rimshot', label: 'Rim Shot',    group: 'atonal',  smp: 'rimshot', gain: 0.9, key: 'c/5/x3' },
   { id: 'kick',    label: 'Kick',        group: 'atonal',  smp: 'kick',    gain: 1.4, key: 'f/4' },
@@ -301,10 +278,11 @@ var N = 0, PPB = 0;      // pulses in the loop, pulses per bar
 var tempo = 116;
 var voiceMode = localStorage.getItem('rf.mode') || 'authentic';   // 'authentic' (default) or 'kit'
 var S = null, FIELD = [];
-var views = { ring: true, staff: true, grid: true, guide: true, floor: false };
+var views = { ring: true, staff: true, grid: true, guide: true };
 var ringMode = { bar: false, spiral: false, lock: false };
 try { var sm = JSON.parse(localStorage.getItem('rf.ringmode') || 'null'); if (sm) ringMode = sm; } catch (e) {}
-try { var sv = JSON.parse(localStorage.getItem('rf.views') || 'null'); if (sv) { views = sv; if (views.guide === undefined) views.guide = true; } } catch (e) {}
+try { var sv = JSON.parse(localStorage.getItem('rf.views') || 'null'); if (sv) { views = sv; if (views.guide === undefined) views.guide = true; delete views.floor; } } catch (e) {}
+try { localStorage.removeItem('rf.floor'); } catch (e) {}   // the floor chart is gone; drop its saved options
 var region = null;   // [fromBar, toBar] in the step's own numbering            // the step itself; L is the version being shown (authentic ensemble or kit)
 
 /* positions: a hit's place in the loop as a fraction 0..1 */
@@ -401,10 +379,11 @@ function start(resumeTau) {
       rampRun = { b0: b0, b1: b1, D: D, a: (b1 - b0) / (2 * D) };
       tempo = b0;
     } else rampRun = null;
-    var now = AC.currentTime + 0.08, beat = (60 / tempo) * (4 / L.meter[1]);
+    var cmp = compound(), nBeats = cmp ? L.meter[0] / 3 : L.meter[0];   // compound meters count in dotted quarters
+    var now = AC.currentTime + 0.08, beat = (60 / tempo) * (4 / L.meter[1]) * (cmp ? 3 : 1);
     if (resumeTau != null && rampRun) { startTime = now - resumeTau; }
     else {
-      if (countIn) { for (var i = 0; i < L.meter[0]; i++) strike('xstick', i === 0 ? 3 : 2, now + i * beat); now += L.meter[0] * beat; }
+      if (countIn) { for (var i = 0; i < nBeats; i++) strike('xstick', i === 0 ? 3 : 2, now + i * beat); now += nBeats * beat; }
       startTime = now;
     }
     var P0 = Math.max(0, phaseAt(now)); cycle = Math.floor(P0); nextI = 0;
@@ -432,11 +411,15 @@ function setTempo(t) {
   } else tempo = t;
   showTempo();
 }
+/* Tempo is kept in quarter notes a minute. Compound meters (6/8, 9/8, 12/8) are felt in dotted
+   quarters, so there the display and the tap count dotted quarters: ♩. = ♩ ÷ 1.5. */
+function compound() { return L.meter[1] === 8 && L.meter[0] % 3 === 0; }
+function beatNum(q) { return Math.round(compound() ? q / 1.5 : q); }
 function showTempo() {
-  var out = document.getElementById('tempoOut');
-  if (rampRun) { var up = rampRising(AC.currentTime - startTime); out.textContent = '♩ ' + Math.round(tempo) + (up ? ' ↗ ' + Math.round(rampRun.b1) : ' ↘ ' + Math.round(rampRun.b0)); }
-  else if (rampOn && !playing) out.textContent = '♩ ' + Math.round(L.tempo * 0.5) + ' ↗ ' + Math.round(L.tempo * 2);
-  else out.textContent = '♩ ' + Math.round(tempo);
+  var out = document.getElementById('tempoOut'), sym = compound() ? '♩. ' : '♩ ';
+  if (rampRun) { var up = rampRising(AC.currentTime - startTime); out.textContent = sym + beatNum(tempo) + (up ? ' ↗ ' + beatNum(rampRun.b1) : ' ↘ ' + beatNum(rampRun.b0)); }
+  else if (rampOn && !playing) out.textContent = sym + beatNum(L.tempo * 0.5) + ' ↗ ' + beatNum(L.tempo * 2);
+  else out.textContent = sym + beatNum(tempo);
   document.getElementById('tempo').value = Math.round(tempo);
 }
 function runCycles() { return playing && AC ? Math.max(0, phaseAt(AC.currentTime)) : 0; }
@@ -464,7 +447,6 @@ function position() {   // 0..1 through the loop, or -1 when stopped / counting 
 
 /* ── RINGS ──────────────────────────────────────────────────────────────────── */
 var ring = document.getElementById('ring'), rctx = ring.getContext('2d');
-var floorCv = document.getElementById('floor');
 var cells = [];   // per voice row: [{f0,f1,vel}] occupied sub-sectors
 function prepCells() {
   cells = used.map(function (v) {
@@ -478,13 +460,12 @@ function prepCells() {
 function sizeRing() {
   var r = ring.getBoundingClientRect(), d = window.devicePixelRatio || 1;
   ring.width = Math.round(r.width * d); ring.height = Math.round(r.height * d);
-  if (floorReady) RF3D.resize();
 }
 function sector(ctx, cx, cy, r0, r1, a0, a1) {
   ctx.beginPath(); ctx.arc(cx, cy, r1, a0, a1); ctx.arc(cx, cy, r0, a1, a0, true); ctx.closePath();
 }
 function draw(pos) {
-  drawRing(pos); moveGridHead(pos); moveStaffHead(pos); drawFloor();
+  drawRing(pos); moveGridHead(pos); moveStaffHead(pos);
 }
 function currentBar(pos) { return pos >= 0 ? Math.min(L.bars - 1, Math.floor(pos * L.bars + 1e-9)) : 0; }
 /* FULL SCREEN: double-click the circle. Space plays and stops, Esc leaves, and in full screen
@@ -806,124 +787,6 @@ function drawTunnel(pos) {
   ctx.fillText(L.meter[0] + '/' + L.meter[1] + (gp >= 0 ? ' · bar ' + barLabel(Math.floor(gp / PPB) + 1) + ' · ' + ((gp % PPB) + 1) : ' · ' + B + ' bars'), 10 * d, 10 * d);
   drawMarkLegend(ctx, W, d);
 }
-/* ── FLOOR CHART ─────────────────────────────────────────────────────────────
-   The two dancers on the floor, in 3D. dance-model.js computes the couple from the dance's chart (S.floor
-   in steps.js) and from the physics of two bodies in a hold: every foot lands under its own body, the hold
-   carries whoever is on the outside of a turn further, the couple's centre moves as an inverted pendulum
-   over the feet that carry it, planted feet never slide, the free foot glides low and clear of every other
-   foot, the muscles that light are the ones each joint's moment requires. floor3d.js draws it (WebGL).
-   Drag to orbit, scroll to zoom, double-click to reset the view. Forward is up the screen and into the
-   floor; the view never turns on its own. In place (default) the couple dances where it is, and a figure
-   that travels takes the view along; travelling, it follows the line of dance round the room, steering
-   into the corners the way dancers do, by turning a little more or less. */
-function phaseTotal() { if (!playing) return -1; var x = phaseAt(AC.currentTime); return x < 0 ? -1 : x; }
-var FLO = { me: 'lead', partner: false, travel: false, turn: 1, hand: 'blade' };   // turn: fraction of the figure's own turn
-try { var fo = JSON.parse(localStorage.getItem('rf.floor') || 'null'); if (fo) for (var kk in fo) FLO[kk] = fo[kk]; } catch (e) {}
-var BODY_PARTS = ['figure', 'muscles', 'ankles', 'knees', 'hips', 'torso', 'shoulders', 'elbows', 'wrists', 'fingers', 'head'];
-if (!FLO.body) FLO.body = { figure: true, muscles: true };
-if (FLO.body.figure === undefined) FLO.body.figure = true;
-if (!FLO.hand) FLO.hand = 'blade';
-var flManualT = 0, flAnim = null, flCache = { key: '', M: null }, floorReady = false;
-function floorFigure() { return !S ? null : FLO.travel && S.floorTravel ? S.floorTravel : S.floor; }
-function floorTurns(F) { return !!(F && F.steps[F.steps.length - 1][5]); }
-function floorModel() {
-  var F = floorFigure(); if (!F || !window.DanceModel) return null;
-  var key = S.id + '|' + (F === S.floorTravel) + '|' + FLO.travel + '|' + FLO.turn + '|' + FLO.hand;
-  if (flCache.key !== key) flCache = { key: key, M: DanceModel.build(F, { turn: floorTurns(F) ? FLO.turn : 1, travel: FLO.travel, hand: FLO.hand, secPerPulseRef: (60 / S.tempo) * (4 / S.pulse) }) };
-  return flCache.M;
-}
-function floorTime() { var P = phaseTotal(); if (P >= 0) { flManualT = P * N; return flManualT; } return flAnim ? flAnimT() : flManualT; }
-function flFold(F) {   // steps per full turn of the couple: the floor's symmetry (4 for a figure that doesn't turn)
-  var T = Math.abs(F.steps[F.steps.length - 1][5] * (floorTurns(F) ? FLO.turn : 0)); if (T < 1e-6) return 4;
-  var n = F.steps.length * 360 / T; return Math.abs(n - Math.round(n)) < 1e-6 ? Math.round(n) : 0;
-}
-function drawFloor() {
-  if (!views.floor || !S) return;
-  var hint = document.getElementById('floorhint'), note = document.getElementById('floornote'), info = document.getElementById('floorinfo'), F = floorFigure();
-  document.getElementById('flturn').classList.toggle('hidden', !floorTurns(F));
-  if (!F) {
-    note.textContent = S.floorNote || 'No floor chart for this dance yet'; note.classList.remove('hidden'); hint.textContent = ''; info.textContent = '';
-    if (floorReady) RF3D.render({ M: null }); return;
-  }
-  note.classList.add('hidden');
-  if (!floorReady) { if (!window.RF3D) hint.textContent = 'loading the 3D floor…'; return; }
-  var M = floorModel(), t = floorTime();
-  RF3D.render({ M: M, t: t, me: FLO.me, partner: FLO.partner, body: FLO.body, fold: flFold(F), labelsOff: labelsOff });
-  if (labelsOff) { hint.textContent = ''; info.textContent = ''; return; }
-  var j = DanceModel.stepNumber(M, t), P = phaseTotal();
-  hint.textContent = (P < 0 ? 'step ' + (j + 1) + ' of ' + F.steps.length + ' · ' : '') + (F.say ? F.say[j] : '');
-  info.textContent = (M.route ? 'travelling: line of dance' : M.cantTravel ? 'this figure stays in place' : M.endless ? 'travels ' + M.progress.toFixed(1) + ' m a cycle · the view follows' : 'in place') + ' · ' + F.name;
-}
-window.RF_TEST = { floorAt: function (t) { flManualT = t; flAnim = null; drawFloor(); } };   // a hook for the automated screenshots
-function floorOpts() {
-  var set = function (id, on) { document.getElementById(id).classList.toggle('on', on); };
-  set('flBody', BODY_PARTS.some(function (k) { return FLO.body[k]; }));
-  BODY_PARTS.forEach(function (k) { var cb = document.getElementById('flb_' + k); if (cb) cb.checked = !!FLO.body[k]; });
-  var hb = document.getElementById('flh_' + FLO.hand); if (hb) hb.checked = true;
-  set('flMan', FLO.me === 'lead'); set('flWoman', FLO.me === 'follow'); set('flPartner', FLO.partner); set('flTravel', FLO.travel);
-  [1, 0.75, 0.5, 0.25, 0].forEach(function (v) { set('flT' + Math.round(v * 100), FLO.turn === v); });
-  try { localStorage.setItem('rf.floor', JSON.stringify(FLO)); } catch (e) {}
-  drawFloor();
-}
-['flMan', 'flWoman', 'flPartner', 'flTravel'].forEach(function (id) {
-  document.getElementById(id).onclick = function () {
-    if (id === 'flMan') FLO.me = 'lead'; else if (id === 'flWoman') FLO.me = 'follow'; else if (id === 'flPartner') FLO.partner = !FLO.partner; else { FLO.travel = !FLO.travel; flManualT = 0; }
-    floorOpts();
-  };
-});
-/* step buttons: each press plays exactly one step, animated and with its sound, at the current tempo. Forward plays
-   the next step; back plays the previous one again (from the step before it), so either way you end with the weight
-   just taken on the new foot. */
-function flAnimT() { var a = flAnim, t = a.t0 + (AC.currentTime - a.ac0) / a.ps; return Math.min(a.t1, Math.max(a.t0, t)); }
-function floorStep(dir) {
-  var F = floorFigure(), M = floorModel(); if (!F || !M) return;
-  if (playing) stop();
-  if (flAnim) { flManualT = flAnim.t1; flAnim = null; }
-  var n = F.steps.length, t = flManualT, g = Math.floor(t / F.cycle) * n - 1;
-  while (DanceModel.stepTime(M, g + 1) <= t + 1e-9) g++; while (DanceModel.stepTime(M, g) > t + 1e-9) g--;
-  var t0, t1;
-  if (dir > 0) { t0 = t; t1 = DanceModel.settleTime(M, g + 1); } else { t0 = DanceModel.settleTime(M, g - 2); t1 = DanceModel.settleTime(M, g - 1); }
-  if (M.route) { var wrap = F.cycle; while (t0 < 0 || t1 < 0) { t0 += wrap; t1 += wrap; } }
-  ensureAudio(); if (AC.state === 'suspended') AC.resume();
-  loadKit(used.map(function (v) { return v.id; })).then(function () {
-    var ps = loopSeconds() / N, ac0 = AC.currentTime + 0.05;
-    for (var m = Math.floor(t0 / N) - 1; m <= Math.floor(t1 / N) + 1; m++) events.forEach(function (e) {   // the strokes that fall inside this step
-      var te = (m + e.f) * N; if (te >= t0 - 1e-9 && te < t1 - 1e-9 && !muted[e.v]) strike(e.v, e.vel, ac0 + (te - t0) * ps);
-    });
-    flAnim = { t0: t0, t1: t1, ac0: ac0, ps: ps };
-    (function tick() {
-      if (!flAnim) return;
-      drawFloor();
-      if (AC.currentTime - flAnim.ac0 >= (flAnim.t1 - flAnim.t0) * flAnim.ps) { flManualT = flAnim.t1; flAnim = null; drawFloor(); return; }
-      requestAnimationFrame(tick);
-    })();
-  });
-}
-document.getElementById('flPrev').onclick = function () { floorStep(-1); };
-document.getElementById('flNext').onclick = function () { floorStep(1); };
-[1, 0.75, 0.5, 0.25, 0].forEach(function (v) { document.getElementById('flT' + Math.round(v * 100)).onclick = function () { FLO.turn = v; floorOpts(); }; });
-(function () {
-  var list = document.getElementById('flBodyList'), names = { figure: 'the dancers', muscles: 'muscles (light when working)', ankles: 'ankles and feet', knees: 'knees', hips: 'hips', torso: 'spine', shoulders: 'shoulders', elbows: 'elbows', wrists: 'wrists', fingers: 'finger joints', head: 'head and gaze' };
-  list.innerHTML = '<span class="row"><button id="flbAll">all</button><button id="flbNone">none</button></span>' +
-    BODY_PARTS.map(function (k) { return '<label><input type="checkbox" id="flb_' + k + '"> ' + names[k] + '</label>'; }).join('') +
-    '<span class="row" style="margin-top:5px">his right hand:</span><label><input type="radio" name="flhand" id="flh_blade"> shoulder blade</label><label><input type="radio" name="flhand" id="flh_waist"> small of back</label>';
-  document.getElementById('flBody').onclick = function (e) { e.stopPropagation(); list.classList.toggle('hidden'); };
-  list.addEventListener('click', function (e) { e.stopPropagation(); });
-  document.addEventListener('click', function () { list.classList.add('hidden'); });
-  BODY_PARTS.forEach(function (k) { document.getElementById('flb_' + k).onchange = function () { FLO.body[k] = this.checked; floorOpts(); }; });
-  document.getElementById('flh_blade').onchange = function () { FLO.hand = 'blade'; floorOpts(); };
-  document.getElementById('flh_waist').onchange = function () { FLO.hand = 'waist'; floorOpts(); };
-  document.getElementById('flbAll').onclick = function () { BODY_PARTS.forEach(function (k) { FLO.body[k] = true; }); floorOpts(); };
-  document.getElementById('flbNone').onclick = function () { BODY_PARTS.forEach(function (k) { FLO.body[k] = false; }); floorOpts(); };
-})();
-function startFloor3D() {
-  if (floorReady || !window.RF3D) return;
-  try { RF3D.init(floorCv, function () { if (!playing && !flAnim) drawFloor(); }); floorReady = true; }
-  catch (e) { var nt = document.getElementById('floornote'); nt.textContent = 'This browser could not start WebGL, so the 3D floor can\'t be drawn here.'; nt.classList.remove('hidden'); return; }
-  RF3D.resize(); drawFloor();
-}
-window.addEventListener('rf3d-ready', startFloor3D);
-floorOpts();
 (function orbit() {
   var drag = null, pts = {};
   function redraw() { if (!playing) drawRing(-1); }
@@ -1088,11 +951,13 @@ function barTickables(VF, bar) {
     times.forEach(function (t, i) {
       if (t > cur) rests(cur, t - cur);
       var end = i + 1 < times.length ? times[i + 1] : be, d = fit((end - t) / ticksPerQ);
-      var hs = on[t], keys = [], accent = false, seen = {};
+      var hs = on[t], keys = [], accent = false, seen = {}, ghostOf = {};
       var trem = 0;
-      hs.forEach(function (h) { var k = VBY[h[0]].key; if (!seen[k]) { seen[k] = 1; keys.push(k); } if (h[3] === 3) accent = true; if (VBY[h[0]].tremolo) trem = VBY[h[0]].tremolo; });
+      hs.forEach(function (h) { var k = VBY[h[0]].key; if (!seen[k]) { seen[k] = 1; keys.push(k); } if (h[3] === 3) accent = true; if (VBY[h[0]].tremolo) trem = VBY[h[0]].tremolo;
+        ghostOf[k] = (ghostOf[k] !== false) && h[5] === 'ghost'; });   // a key is bracketed only if every stroke on it is a ghost note
       keys.sort(function (a, b) { return lineOf(a) - lineOf(b); });
       var n = new VF.StaveNote({ keys: keys, duration: d[1], clef: 'percussion', stem_direction: 1, auto_stem: false });
+      keys.forEach(function (k, ki) { if (ghostOf[k]) { n.addModifier(new VF.Parenthesis(VF.Modifier.Position.LEFT), ki); n.addModifier(new VF.Parenthesis(VF.Modifier.Position.RIGHT), ki); } });
       for (var nd = (d[1].match(/d/g) || []).length; nd > 0; nd--) VF.Dot.buildAndAttach([n], { all: true });
       if (accent) n.addModifier(new VF.Articulation('a>').setPosition(VF.Modifier.Position.ABOVE), 0);
       if (trem) n.addModifier(new VF.Tremolo(trem), 0);
@@ -1234,7 +1099,6 @@ function drawCard() {
 
 /* ── LOAD A STEP ────────────────────────────────────────────────────────────── */
 function loadStep(i, keepState) {
-  if (typeof flManualT !== 'undefined') flManualT = 0;
   var was = playing, resumeTau = (playing && rampRun && keepState) ? AC.currentTime - startTime : null; if (playing) stop();
   if (S !== STEPS[i]) { region = null; odoTime = 0; odoLoops = 0; showOdo(); }
   stepIx = i; S = STEPS[i]; localStorage.setItem('rf.step', S.n);
@@ -1246,7 +1110,7 @@ function loadStep(i, keepState) {
   if (!region) region = [1, S.bars];
   var r0 = region[0], r1 = region[1];
   L = Object.assign({}, full, { bars: r1 - r0 + 1, barOffset: r0 - 1,
-    hits: full.hits.filter(function (h) { return h[1] >= r0 && h[1] <= r1; }).map(function (h) { return [h[0], h[1] - r0 + 1, h[2], h[3], h[4]]; }) });
+    hits: full.hits.filter(function (h) { return h[1] >= r0 && h[1] <= r1; }).map(function (h) { return [h[0], h[1] - r0 + 1, h[2], h[3], h[4], h[5]]; }) });
   var bf = document.getElementById('barFrom'), bt = document.getElementById('barTo');
   bf.max = bt.max = S.bars; bf.value = r0; bt.value = r1;
   document.getElementById('modeAuth').classList.toggle('on', voiceMode === 'authentic');
@@ -1275,16 +1139,15 @@ function fitLayout() {
   var fit = window.innerWidth >= 960 && window.innerHeight >= 600, m = document.getElementById('main'), rb = document.getElementById('ringbox');
   document.body.classList.toggle('fit', fit);
   var papers = [document.getElementById('staffPaper'), document.getElementById('gridPaper')];
-  if (!fit) { m.style.height = ''; rb.style.width = rb.style.height = ''; document.getElementById('floorbox').style.width = document.getElementById('floorbox').style.height = ''; papers.forEach(function (p) { p.style.height = ''; }); return; }
+  if (!fit) { m.style.height = ''; rb.style.width = rb.style.height = ''; papers.forEach(function (p) { p.style.height = ''; }); return; }
   var avail = window.innerHeight - document.querySelector('.header').offsetHeight - document.querySelector('.toolbar').offsetHeight;
-  var lowerOn = views.staff || views.grid, topOn = views.ring || views.guide || views.floor;
+  var lowerOn = views.staff || views.grid, topOn = views.ring || views.guide;
   var topH = topOn ? Math.floor(lowerOn ? avail * 2 / 3 : avail) : 0;
   m.style.height = topH + 'px'; m.classList.toggle('hidden', !topOn);
-  var nSq = (views.ring ? 1 : 0) + (views.floor ? 1 : 0), side = Math.max(160, topH - 22);
+  var nSq = views.ring ? 1 : 0, side = Math.max(160, topH - 22);
   var room = window.innerWidth - 44 - 18 * Math.max(0, nSq - (views.guide ? 0 : 1)) - (views.guide ? 420 : 0);
   if (nSq) side = Math.max(160, Math.min(side, Math.floor(room / nSq)));
   rb.style.width = rb.style.height = side + 'px';
-  var fb = document.getElementById('floorbox'); fb.style.width = fb.style.height = side + 'px';
   var lowerH = avail - topH - 10, shown = papers.filter(function (p, i) { return i === 0 ? views.staff : views.grid; });
   var each = Math.floor((lowerH - 8 * (shown.length - 1)) / Math.max(1, shown.length));
   shown.forEach(function (p) { p.style.height = each + 'px'; });
@@ -1293,9 +1156,7 @@ function applyViews() {
   var m = document.getElementById('main');
   m.classList.toggle('noring', !views.ring);
   m.classList.toggle('noguide', !views.guide);
-  document.getElementById('floorcol').classList.toggle('hidden', !views.floor);
-  document.getElementById('vFloor').classList.toggle('on', views.floor);
-  var cols = []; if (views.ring) cols.push('auto'); if (views.floor) cols.push('auto'); if (views.guide) cols.push('1fr');
+  var cols = []; if (views.ring) cols.push('auto'); if (views.guide) cols.push('1fr');
   m.style.gridTemplateColumns = document.body.classList.contains('fit') || window.innerWidth >= 960 ? cols.join(' ') || '1fr' : '1fr';
   m.style.justifyContent = views.guide ? '' : 'center';
   document.getElementById('vGuide').classList.toggle('on', views.guide);
@@ -1316,7 +1177,6 @@ document.getElementById('vRing').onclick = function () { toggleView('ring'); };
 document.getElementById('vStaff').onclick = function () { toggleView('staff'); };
 document.getElementById('vGrid').onclick = function () { toggleView('grid'); };
 document.getElementById('vGuide').onclick = function () { toggleView('guide'); };
-document.getElementById('vFloor').onclick = function () { toggleView('floor'); };
 function toggleRingMode(k) {
   if (k === 'lock') { if (!ringMode.spiral) { ringMode.spiral = true; ringMode.lock = true; } else ringMode.lock = !ringMode.lock; }
   else ringMode[k] = !ringMode[k]; localStorage.setItem('rf.ringmode', JSON.stringify(ringMode)); applyViews(); drawRing(position()); }
@@ -1346,8 +1206,8 @@ document.addEventListener('keydown', function (e) {
   if (e.code === 'Escape' && isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
   if (e.code === 'KeyR' && e.target.tagName !== 'INPUT' && !e.metaKey && !e.ctrlKey && ringMode.spiral) resetRingView();
 });
-/* TAP TEMPO: the mean interval of the last taps (up to 8) sets the quarter-note tempo.
-   A pause of more than 2 seconds starts a new count. */
+/* TAP TEMPO: the mean interval of the last taps (up to 8) sets the tempo of the felt beat:
+   the quarter, or in compound meters the dotted quarter. A pause of more than 2 seconds starts a new count. */
 var taps = [];
 function tap() {
   var t = performance.now(), b = document.getElementById('tap');
@@ -1356,6 +1216,7 @@ function tap() {
   b.classList.add('on'); setTimeout(function () { b.classList.remove('on'); }, 90);
   if (taps.length < 2) { b.textContent = 'Tap…'; return; }
   var bpm = 60000 * (taps.length - 1) / (taps[taps.length - 1] - taps[0]);
+  if (compound()) bpm *= 1.5;   // taps are dotted quarters
   bpm = Math.max(40, Math.min(240, Math.round(bpm)));
   b.textContent = 'Tap ' + taps.length;
   setTempo(bpm);
@@ -1373,6 +1234,5 @@ window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeou
 loadStep(stepIx);
 })();
 </script>
-<script type="module" src="floor3d.js?v=3"></script>
 </body>
 </html>

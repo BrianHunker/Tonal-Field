@@ -9,9 +9,10 @@
      pulse      note value of one grid pulse (8 = eighth, 16 = sixteenth, 12 = triplet eighth)
      group      pulses per beat, in order (the felt grouping of one bar)
      bars       bars in the loop
-     tempo      quarter notes per minute
-     hits       [voice, bar, pulse, velocity]  — bar and pulse count from 1; a pulse may be
-                fractional (4.5 = halfway through pulse 4); velocity 1 soft · 2 normal · 3 accent
+     tempo      quarter notes per minute (compound meters display and tap the dotted quarter, ♩. = ♩ ÷ 1.5)
+     hits       [voice, bar, pulse, velocity, hold, ghost]  — bar and pulse count from 1; a pulse may be
+                fractional (4.5 = halfway through pulse 4); velocity 1 soft · 2 normal · 3 accent;
+                optional hold = a roll's length in pulses; optional 'ghost' brackets the note in the staff
      authentic  optional: { name, note, source, hits } — the style on its own instruments
                 (congas, timbales, bells, shakers, regional drums). Shown by default; the
                 DrumGenius drum-kit transcription (hits) stays one click away.
@@ -24,7 +25,9 @@
 
   RF.STAGES = [
     { n: 1, title: 'One even level',
-      text: 'Start where the cycle has only a pulse and one even division, so the body learns the carrier before any timeline is laid on it. Binary first, then the 3-beat cycle, ending where 3/4 begins to hint at 6/8.' }
+      text: 'Start where the cycle has only a pulse and one even division, so the body learns the carrier before any timeline is laid on it. Binary first, then the 3-beat cycle, ending where 3/4 begins to hint at 6/8.' },
+    { n: 2, title: 'Six as 3×2 and 2×3',
+      text: 'Six pulses can be felt as two groups of 3 or three groups of 2, and both are even. This stage trains holding both at once (sesquialtera, hemiola). It comes before tresillo because tresillo is this stage\'s 3-in-6 carried onto a binary grid.' }
   ];
 
   RF.TOTAL = 148;
@@ -108,78 +111,104 @@
     return h;
   }
 
+  /* Step 7 — Mazurka (Cape Verde Islands). 3/4 in sixteenths (12 pulses, grouped 4+4+4), four identical bars.
+     Kick on the three beats; snare 1 (eighth), 3, 4 | ghost 6, 7 (eighth) | 9 (eighth, with the kick);
+     hi-hat foot on 11; a sixteenth buzz on 12 into the next bar. */
+  function capeMazurka() {
+    var h = [];
+    for (var b = 1; b <= 4; b++)
+      h.push(['kick', b, 1, 2], ['snare', b, 1, 2], ['snare', b, 3, 2], ['snare', b, 4, 2],
+             ['kick', b, 5, 2], ['snare', b, 6, 1, null, 'ghost'], ['snare', b, 7, 2],
+             ['kick', b, 9, 2], ['snare', b, 9, 2], ['hhfoot', b, 11, 2], ['buzz', b, 12, 2, 1]);
+    return h;
+  }
+  /* Step 8 — Zamba (Argentina). 3/4 in sixteenths, two identical bars, all on the floor tom:
+     quarter on 1, dotted eighth on 5, accented sixteenth on 8, eighth on 9; the tom's rim on 11. */
+  function zamba() {
+    var h = [];
+    for (var b = 1; b <= 2; b++)
+      h.push(['ftom', b, 1, 2], ['ftom', b, 5, 2], ['ftom', b, 8, 3], ['ftom', b, 9, 2], ['ftomrim', b, 11, 2]);
+    return h;
+  }
+  /* Step 9 — Afro 6/8 8 (brushes). Every eighth on the brushed snare; the accents move bar by bar.
+     Hi-hat foot on 4 in every bar, kick on 1 of bars 1 and 3, a soft crash on the first 1. */
+  function afro68brush() {
+    var h = [], acc = { 1: [3, 6], 2: [2, 4], 3: [3, 6], 4: [2, 5] };
+    for (var b = 1; b <= 4; b++) {
+      for (var p = 1; p <= 6; p++) h.push(['brush', b, p, acc[b].indexOf(p) >= 0 ? 3 : 2]);
+      h.push(['hhfoot', b, 4, 2]);
+    }
+    h.push(['kick', 1, 1, 2], ['kick', 3, 1, 2], ['crash', 1, 1, 1]);
+    return h;
+  }
+  /* Step 10 — Sega 1 (Mauritius). 12/8, two bars. Kick on the first and last eighth of each beat,
+     closed hi-hat on the middle eighth, cross-stick with it on beats 2 and 4; bar 2 adds a hat on 3. */
+  function sega1() {
+    var h = [];
+    for (var b = 1; b <= 2; b++) {
+      [1, 3, 4, 6, 7, 9, 10, 12].forEach(function (p) { h.push(['kick', b, p, 2]); });
+      [2, 5, 8, 11].forEach(function (p) { h.push(['hh', b, p, 2]); });
+      h.push(['xstick', b, 5, 2], ['xstick', b, 11, 2]);
+    }
+    h.push(['hh', 2, 3, 2]);
+    return h;
+  }
+
   RF.STEPS = [
     { n: 1, stage: 1, id: 'polka', title: 'Polka', origin: 'Italy', catalog: 'World',
       meter: [2, 4], pulse: 8, group: [2, 2], bars: 8, tempo: 116,
-      floor: { name: 'Liscio polka: three walks and a chassé', style: 'polka', cycle: 16,
-        // one step a beat, gliding (liscio: the feet slide, nobody hops); every fourth beat a side-close on the "and"
-        steps: [[0, 'L', 'fwd', 'R', 'back', 0], [2, 'R', 'fwd', 'L', 'back', 0], [4, 'L', 'fwd', 'R', 'back', 0], [5, 'R', 'side', 'L', 'side', 0], [6, 'L', 'close', 'R', 'close', 0],
-                [8, 'R', 'fwd', 'L', 'back', 0], [10, 'L', 'fwd', 'R', 'back', 0], [12, 'R', 'fwd', 'L', 'back', 0], [13, 'L', 'side', 'R', 'side', 0], [14, 'R', 'close', 'L', 'close', 0]],
-        say: ['1 · walk', '2 · walk', '3 · walk', '& · side', '4 · close', '5 · walk, now on the other foot', '6 · walk', '7 · walk', '& · side', '8 · close'] },
       kitNote: 'drum kit — the polka\'s dance-band setting is the kit itself, so there is no separate ensemble.',
       step: 'Kick and snare alternate on the eighths: the simplest two-level binary cycle.',
       listen: 'Two levels only: the beat (kick) and its even half (snare between). The hi-hat fills every pulse, so nothing is left to the ear but the alternation. The open hi-hat on bars 1 and 5 marks the 4-bar phrase.',
-
       history: [
         '<b>Not Polish, not German.</b> The polka took shape among villagers in Bohemia, today\'s Czech Republic, in the early 1830s. Its name is Czech, and two explanations have competed since the start. One is <i>půlka</i>, "half", for the dance\'s half-step and its quick 2/4. The other is <i>polka</i>, the Czech word for a Polish woman: a nod of sympathy to the Poles, whose 1830–31 uprising against Russian rule was fresh news. In the early 1840s the dance and its name swept into every European language and ballroom, then crossed the Atlantic. Polish immigrant communities in North America later took it up so thoroughly that it became a badge of Polish-American identity, which is why so many Americans hear "polka" as Polish.',
         '<b>Why DrumGenius files it under Italy.</b> This is the polka of Italian <i>ballo liscio</i> ("smooth dance": the couples glide rather than hop), the couple-dance music of Romagna on the Adriatic coast. In the 19th century the waltz reached northern Italy with the bands of Napoleon\'s armies, and the polka and mazurka followed from the Austro-Hungarian world, first in middle-class ballrooms. Between about 1870 and 1915 the violinist Carlo Brighi, "Zaclèn" (the duckling), turned waltz, polka and mazurka into popular dance-hall music in Romagna, with clarinet, violins and accordion. From 1928 Secondo Casadei, "the Strauss of Romagna", carried liscio across Italy; his waltz "Romagna mia" has been among the twenty most-played pieces in Italy for more than forty years. Mauro Battisti is Italian, and this loop is the polka as an Italian dance-band drummer plays it: the band\'s oom-pah reduced to two drums, kick on the beat and snare between.'
       ],
       examples: [
+        { title: 'Polka Face', artist: '"Weird Al" Yankovic', rec: 'on <i>Alpocalypse</i> (2011): a polka medley of the pop hits of the day (Lady Gaga, Britney Spears, Katy Perry, Justin Bieber…)', tempo: null, where: null,
+          note: 'The polka as a pop crossover: chart songs re-set over oom-pah. Find the bass on each beat and the chord between: that pair is the loop\'s kick and snare.' },
+        { title: 'Ievan polkka', artist: 'Loituma', rec: 'Finnish a cappella quartet, 1995; a viral internet hit in 2006, then a Hatsune Miku (Vocaloid) cover in 2007', tempo: null, where: null,
+          note: 'A Finnish polka with no instruments at all: the voices carry the beat and the off-beat themselves. Listen for which voices take which.' },
         { title: 'Biondina', artist: 'Secondo Casadei e la sua Orchestra', rec: 'Casadei\'s own polka; the Columbia 78 label calls it "Polka"', tempo: null, where: null,
-          note: 'The founder of the Romagna orchestra playing his own tune. Find the bass on each beat and the chord between: that pair is the loop\'s kick and snare.' },
-        { title: 'La balera (Polka caratteristica)', artist: 'Raoul Casadei', rec: 'Orchestra Casadei, under Raoul (bandleader from 1971)', tempo: null, where: null,
-          note: 'The liscio band at its most popular. <i>Balera</i> is the dance hall itself. Check whether the drummer\'s pattern is the loop\'s, beat and half, and nothing more.' },
-        { title: 'La polkissima', artist: 'Orchestra Italiana Casadei, Raoul Casadei', rec: 'on the 2010 compilation <i>100 successi di Raoul Casadei</i>', tempo: null, where: null,
-          note: 'A third Casadei polka, for comparison: same two levels, a different melody laid over them.' }
+          note: 'The historical anchor: the founder of the Romagna orchestra playing his own tune, the liscio polka this loop comes from.' }
       ],
       sources: [['Polka — Wikipedia', 'https://en.wikipedia.org/wiki/Polka'], ['The polka in Polish-American life — Polish Music Center, USC', 'https://polishmusic.usc.edu/?p=3933'],
+        ['Alpocalypse ("Polka Face") — Wikipedia', 'https://en.wikipedia.org/wiki/Alpocalypse'], ['Ievan polkka — Wikipedia', 'https://en.wikipedia.org/wiki/Ievan_polkka'],
         ['Liscio — Wikipedia', 'https://en.wikipedia.org/wiki/Liscio'], ['Liscio, the soundtrack of Romagna — Emilia-Romagna Turismo', 'https://emiliaromagnaturismo.it/en/riviera/liscio'],
         ['Il ballo liscio e la Filuzzi — Cultura Bologna', 'https://assets.culturabologna.it/787a070f-12f0-4c94-9227-f163f360876a-disciplinare-la-filuzzi.pdf'],
         ['Il ballo dei romagnoli — il Resto del Carlino', 'https://www.ilrestodelcarlino.it/speciali/140-anni/il-ballo-dei-romagnoli-un-820411f4']],
       hits: polka() },
     { n: 2, stage: 1, id: 'cajun', title: 'Cajun Two Steps', origin: 'Louisiana, U.S.A.', catalog: 'World',
       meter: [4, 4], pulse: 8, group: [2, 2, 2, 2], bars: 4, tempo: 152,
-      // Jerry Duke's field notes: three steps to each 2/4 measure (here half a bar), slow-quick-quick; the starting foot alternates each measure
-      floor: { name: 'Cajun two-step, basic in place: slow, quick, quick, turning slowly', style: 'cajun', cycle: 8,
-        steps: [[0, 'L', 'place', 'R', 'place', 18], [2, 'R', 'rock', 'L', 'rock', 18], [3, 'L', 'rec', 'R', 'rec', 18],
-                [4, 'R', 'place', 'L', 'place', 36], [6, 'L', 'rock', 'R', 'rock', 36], [7, 'R', 'rec', 'L', 'rec', 36]],   // the couple turns on the slow steps in place; a rock goes straight back and the recovery returns onto the foot in front
-        size: { lead: [1, 0.45, 1, 1, 0.45, 1], follow: [1, 0.45, 1, 1, 0.45, 1] },
-        say: ['1 · step in place (slow)', '2 · step back, no turn of the body (quick)', '& · back onto the other foot, in place (quick)',
-              '1 · in place on the other foot (slow)', '2 · step back (quick)', '& · back onto the other foot (quick)'] },
-      floorTravel: { name: 'Cajun two-step, travelling basic: small forward, large forward, small back', style: 'cajun', cycle: 8,
-        steps: [[0, 'L', 'fwd', 'R', 'back', 0], [2, 'R', 'fwd', 'L', 'back', 0], [3, 'L', 'back', 'R', 'fwd', 0],
-                [4, 'R', 'fwd', 'L', 'back', 0], [6, 'L', 'fwd', 'R', 'back', 0], [7, 'R', 'back', 'L', 'fwd', 0]],
-        size: { lead: [0.5, 1.2, 0.5, 0.5, 1.2, 0.5], follow: [0.5, 1.2, 0.5, 0.5, 1.2, 0.5] },
-        say: ['1 · small step forward (slow)', '2 · large step in the same direction (quick)', '& · small step back (quick)',
-              '1 · small step forward, other foot (slow)', '2 · large step (quick)', '& · small step back (quick)'] },
       step: 'Same even eighths as the polka; the accent moves to beats 2 and 4 (pulses 3 and 7) without moving any onset.',
       listen: 'The snare fills every pulse, so the only new information is where the weight falls: on the backbeat, against the kick on 1 and 3. Bar 4 turns around with a sixteenth pickup into bar 1.',
       authentic: { name: "'tit fer (Cajun triangle)", note: 'rung open on each beat and muted on each "and" (the two-step\'s open-close pattern), keeping DrumGenius\'s backbeat accents and turnaround.',
         hits: cajunTri() },
-
       history: [
         '<b>Who the Cajuns are.</b> "Cajun" is a country pronunciation of <i>Acadien</i>. The Acadians were French settlers of Acadia, today\'s Nova Scotia, New Brunswick and Prince Edward Island, about 15,000 people by 1755. That summer the British began deporting them: <i>Le Grand Dérangement</i>, which historians now count as ethnic cleansing. After years of wandering, groups of exiles reached Louisiana, newly under Spanish rule. From 1765 they settled the bayous and prairies of the southwest, the region now called Acadiana, where their French and their music mixed with Creole, Spanish, German, Native and African-American neighbours.',
         '<b>Dance music, waltz and two-step.</b> Cajun music began as unaccompanied ballads and became dance music: house dances (<i>bals de maison</i>, furniture pushed against the walls), then public dance halls, the <i>fais do-do</i>. The German button accordion arrived in the 19th century and won out because it was loud enough for a noisy hall. Around it stood the fiddle, a guitar, and the percussion: triangle, washboard or spoons. Nearly everything played for dancing is either a waltz or a two-step.',
-        '<b>The triangle and what it tells you.</b> The <i>\'tit fer</i>, "little iron", was first forged from the tines of rice and hay rakes. Before amplification its ringing chime carried over the voices, stamping feet and clapping, so the dancers could keep the beat. That was its job. The player rings it with an open hand and mutes it by closing the fingers over one side, and the ring-and-mute pattern changes with the dance. A two-step goes open, close / open, close, while a waltz goes close, open, open. So yes, the sound carries an instruction: the triangle by itself tells a dancer which dance is on and where its cycle turns. (That reading is ours; the sources say only that it kept the dancers on the beat.) In the mid-1930s amplification arrived, string bands absorbed Western swing, and drums replaced the triangle. That is why DrumGenius\'s version is a drum kit: it is the post-1930s dance-hall band. The triangle came back with the traditional revival. Triangle players were often women, frequently left off the record credits; Christine Balfa\'s 2008 album is the only all-triangle record in Cajun music.'
+        '<b>The triangle and what it tells you.</b> The <i>\'tit fer</i>, "little iron", was first forged from the tines of rice and hay rakes. Before amplification its ringing chime carried over the voices, stamping feet and clapping, so the dancers could keep the beat. That was its job. The player rings it with an open hand and mutes it by closing the fingers over one side, and the ring-and-mute pattern changes with the dance. A two-step goes open, close / open, close, while a waltz goes close, open, open. So yes, the sound carries an instruction: the triangle by itself tells a dancer which dance is on and where its cycle turns. (That reading is ours; the sources say only that it kept the dancers on the beat.) In the mid-1930s amplification arrived, string bands absorbed Western swing, and drums replaced the triangle. That is why DrumGenius\'s version is a drum kit: it is the post-1930s dance-hall band. Older Cajun musicians even have a name for the two-step\'s pulsing bass drum, the loop\'s kick on 1 and 3: the "rice pump", after the one-cylinder pumps that flood the rice fields (Louis Michot of the Lost Bayou Ramblers). The triangle came back with the traditional revival. Triangle players were often women, frequently left off the record credits; Christine Balfa\'s 2008 album is the only all-triangle record in Cajun music.'
       ],
       examples: [
+        { title: 'Down at the Twist and Shout', artist: 'Mary Chapin Carpenter, with BeauSoleil', rec: '1991; No. 2 on the US country chart, Grammy for Best Female Country Vocal Performance (1992), played at Super Bowl XXXI (1997)', tempo: null, where: null,
+          note: 'The two-step on country radio: a New Jersey-born singer\'s song about a Cajun dance hall in Bethesda, Maryland, with the Louisiana band BeauSoleil playing. Does the band keep the backbeat on 2 and 4 over the bass on 1 and 3?' },
+        { title: 'Rice Pump', artist: 'Lost Bayou Ramblers', rec: 'on <i>Kalenda</i> (2017), Grammy for Best Regional Roots Music Album (2018)', tempo: null, where: null,
+          note: 'A Lafayette band that runs Cajun music through punk and electronics, naming a track after the old musicians\' word for the two-step\'s bass drum. Listen for the pump, and whether it falls where the loop\'s kick does, on 1 and 3.' },
         { title: 'Evangeline Special', artist: 'Iry LeJeune', rec: '1948, his first record (Opera 105-A, B-side of "Love Bridge Waltz")', tempo: null, where: null,
-          note: 'The record that started the post-war return of the accordion to Cajun dance halls: accordion, fiddle and voice over a steady two-step.' },
-        { title: 'Lacassine Special', artist: 'Iry LeJeune', rec: 'LeJeune\'s best-known two-step, a Cajun accordion standard (A, verse and instrumental strain alternating)', tempo: null, where: null,
-          note: 'LeJeune played in a heavily syncopated style: hear the accordion push against a band that keeps the even eighths and the backbeat.' },
-        { title: 'Iota Two Step', artist: 'Nathan Abshire', rec: 'early-1950s single for Khoury\'s; reissued on <i>Nathan Abshire and Other Cajun Gems</i>', tempo: null, where: null,
-          note: 'Abshire, the other great post-war accordionist. Listen for the triangle and, if you can pick it out, its ring-and-mute on the beat and the "and".' }
+          note: 'The historical anchor: the record that started the post-war return of the accordion to Cajun dance halls, accordion, fiddle and voice over a steady two-step.' }
       ],
       sources: [['Cajuns — 64 Parishes', 'https://64parishes.org/entry/cajuns'], ['Cajun — Wikipedia', 'https://en.wikipedia.com/wiki/Cajun'],
         ['Bayou Teche and the Acadians — The Historic New Orleans Collection', 'https://www.hnoc.org/node/1753'], ['Cajun music — Wikipedia', 'https://en.wikipedia.org/wiki/Cajun_music'],
         ['Cajun accordion — Wikipedia', 'https://en.wikipedia.org/wiki/Cajun_accordion'], ['Cajun & Creole instruments: the triangle — Lafayette Travel', 'https://www.lafayettetravel.com/blog/stories/post/cajun-creole-instruments-triangle/'],
-        ['Smithsonian Folklife Festival 1983: Cajun music', 'https://folklife-media.si.edu/docs/festival/program-book-articles/FESTBK1983_15.pdf']],
+        ['Smithsonian Folklife Festival 1983: Cajun music', 'https://folklife-media.si.edu/docs/festival/program-book-articles/FESTBK1983_15.pdf'],
+        ['Mary Chapin Carpenter and BeauSoleil at the Super Bowl — Rolling Stone', 'https://www.rollingstone.com/music/music-country/mary-chapin-carpenter-twist-and-shout-beausoleil-1077854/'],
+        ['Down at the Twist and Shout — Wikipedia', 'https://en.wikipedia.org/wiki/Down_at_the_Twist_and_Shout'],
+        ['The Twist and Shout, Bethesda — DC Theater Arts', 'https://dctheaterarts.org/?p=79307'],
+        ['Lost Bayou Ramblers on Kalenda ("rice pump") — Bandcamp Daily', 'https://daily.bandcamp.com/lost-bayou-ramblers-kalenda-interview'],
+        ['Best Regional Roots Music Album, 2018 — Grammy', 'https://www.grammy.com/awards/categories/best-regional-roots-music-album/2018/']],
       hits: cajun() },
     { n: 3, stage: 1, id: 'tango', title: 'Tango', origin: 'Argentina', catalog: 'World',
       meter: [4, 4], pulse: 8, group: [2, 2, 2, 2], bars: 2, tempo: 120,
-      floor: { name: 'Tango walk (caminata), parallel system', style: 'tango', cycle: 16,
-        steps: [[0, 'L', 'fwd', 'R', 'back', 0], [4, 'R', 'fwd', 'L', 'back', 0], [8, 'L', 'fwd', 'R', 'back', 0], [12, 'R', 'fwd', 'L', 'back', 0]],
-        say: ['beat 1 · step', 'beat 3 · step', 'beat 1 · step: the same foot as last bar', 'beat 3 · step'] },
       step: 'Four even quarters plus a buzzed pickup into 1: the cycle\'s end shapes its start.',
       listen: 'Kick and snare together on all four beats: the eighth level is gone, except once. On the last eighth of each bar an accented buzz roll leans into the next downbeat, and the hi-hat foot splashes open with it and is clamped shut on 1. The beat is even; the bar is not. It has a lean, and it falls forward onto 1.',
       kitNote: 'A tango orchestra has no drummer; this loop translates it for kit. The quarters are the marcato, double bass and piano marking every beat; the buzzed, accented last eighth stands for the arrastre, the drag the bass and bandoneón make into the beat. Bar 1\'s hi-hat foot is in brackets in the score because it only closes a splash on the repeat. Default tempo ♩ 120 is one walking step per half note, 60 a minute.',
@@ -190,12 +219,12 @@
         '<b>Is it an instruction to the dancers?</b> Yes, more directly than the triangle\'s. Tango is a walking dance, about one step a second (half note = 60), and the double bass\'s low notes are the beats the dancers walk on. Tango teachers say the arrastre changes how the weight rolls across the foot: the drag tells you the step is coming and how to arrive. In 1946 Osvaldo Pugliese built his anthem <i>La yumba</i> on it: strong dragged chords on 1 and 3, lighter ones on 2 and 4. He said he took the word from Afro-Argentine musicians, for whom <i>yumba</i> meant "dance!" in Kikongo, and that the relentless rhythm came from the sound of metalworking.'
       ],
       examples: [
-        { title: 'Bahía Blanca', artist: 'Carlos Di Sarli y su Orquesta Típica', rec: '1957', tempo: '♩ ≈ 112 (≈ 56 walking steps a minute)', where: null,
-          note: 'The smooth end of the Golden Age, slower than the loop\'s default. Find the bass marking every beat under the strings: the marcato in 4.' },
+        { title: 'Santa María (del Buen Ayre)', artist: 'Gotan Project', rec: 'on <i>La Revancha del Tango</i> (2001); in the film <i>Shall We Dance?</i> (2004)', tempo: null, where: null,
+          note: 'Electronic tango from a Paris-based trio: bandoneón and strings over a programmed beat. Does the beat mark all four beats like the loop\'s kick and snare, and where does the bandoneón drag?' },
+        { title: 'El Tango de Roxanne', artist: 'Ewan McGregor, José Feliciano, Jacek Koman', rec: 'from <i>Moulin Rouge!</i> (2001): the Police\'s "Roxanne" fused with Mariano Mores\'s tango "Tanguera"', tempo: null, where: null,
+          note: 'A rock song turned into a tango for a Hollywood musical. (Sting first conceived "Roxanne" as a bossa nova and credits Stewart Copeland with suggesting a tango rhythm for its final form.) Listen for the marcato under the voices, and the drags into the beat.' },
         { title: 'Pensalo bien', artist: 'Juan D\'Arienzo y su Orquesta Típica, Alberto Echagüe', rec: '1938', tempo: '♩ ≈ 136 (≈ 68 walking steps a minute)', where: null,
-          note: 'D\'Arienzo, "king of the beat": staccato, driving, faster than the loop. The same number of beats as Bahía Blanca, but about 30 seconds shorter.' },
-        { title: 'La yumba', artist: 'Osvaldo Pugliese y su Orquesta Típica', rec: 'recorded 21 August 1946', tempo: null, where: null,
-          note: 'The arrastre made into a groove: dragged chords on 1 and 3, lighter on 2 and 4. Compare it with the loop, which drags only into the bar\'s 1.' }
+          note: 'The historical anchor: D\'Arienzo, "king of the beat", staccato and driving, faster than the loop. For the smooth end of the Golden Age, set it beside Di Sarli\'s "Bahía Blanca" (1957), about ♩ 112.' }
       ],
       sources: [['Tango — Wikipedia', 'https://en.wikipedia.org/wiki/Tango'], ['History of the tango — Wikipedia', 'https://en.wikipedia.com/wiki/History_of_tango'],
         ['Sensual and scandalous: how tango took the world by storm — National Geographic', 'https://www.nationalgeographic.com/premium/article/tango-birth-origins-dance-ballroom-buenos-aires-argentina'],
@@ -205,11 +234,12 @@
         ['What makes Golden Age tango so great for dancing (tempos) — Paul Lohman', 'https://paullohman.com/what-make-golden-age-tango-music-so-great-for-dancing/'],
         ['Structure of the music — Tangology 101', 'https://www.tangology101.com/main.cfm/tagname/Structure of the Music/id/7'],
         ['La yumba — Wikipedia', 'https://en.wikipedia.org/wiki/La_yumba'], ['Osvaldo Pugliese and La Yumba — Tangology 101', 'https://tangology101.com/main.cfm/id/63'],
-        ['Pugliese–Lefcovich discography (La Yumba, 21-08-1946) — Tangoteca', 'https://tangoteca.all2all.org/Pugliese-Lefcovich/index.html']],
+        ['Pugliese–Lefcovich discography (La Yumba, 21-08-1946) — Tangoteca', 'https://tangoteca.all2all.org/Pugliese-Lefcovich/index.html'],
+        ['Gotan Project ("Santa María" in Shall We Dance?) — Wikipedia', 'https://en.wikipedia.org/wiki/Gotan_Project'],
+        ['Roxanne, and El Tango de Roxanne — Wikipedia', 'https://en.wikipedia.org/wiki/Roxanne_(The_Police_song)']],
       hits: tango() },
     { n: 4, stage: 1, id: 'huayno', title: 'Huayno Puneño', origin: 'Perù', catalog: 'World',
       meter: [2, 4], pulse: 8, group: [2, 2], bars: 4, tempo: 170,
-      floorNote: 'Not charted: sources describe quick stamping as couples circle, but no standard step I could chart reliably',
       step: 'One long, two short: the beat is held for its whole length, then split in half.',
       listen: 'Beat 1 is a quarter-note buzz roll over the kick: a drum cannot hold a note, so the roll holds it for the whole beat. Beat 2 is two plain eighths on the snare, the first doubled by the hi-hat foot. Long, short-short, every bar: the same even eighths as the polka, but the first two are fused into one sound. Bar 4 adds the kick under the first short, and the four-bar phrase closes.',
       kitNote: 'In Puno the huayno is played by string bands (estudiantinas: mandolins, guitars, charangos, accordion) and by panpipe and brass bands, with a bass drum (bombo) and snare (redoblante) in the street bands. The loop is that bombo-and-redoblante layer. Tempo ♩ 170 is a guess at the brisk Puno style; tap a recording to set it.',
@@ -221,11 +251,11 @@
       ],
       examples: [
         { title: 'El picaflor (Quisiera ser picaflor)', artist: 'Rosendo Huirse (composer); many recordings', rec: 'huayno, words by Carlos Emanuel; Huirse himself played it on charango', tempo: null, where: null,
-          note: 'Puno\'s best-known huayno, recorded by most of the great Andean folk singers: search the title and pick a version. Count the long-short-short under the melody.' },
-        { title: 'Fantasía pandillera', artist: 'Cástor Vera Solano (composer); Estudiantina UNA Puno and others', rec: 'huayño for estudiantina (strings, mandolins, accordion)', tempo: null, where: null,
-          note: 'The Puno string band at full strength. Listen for the bass and chords on the long beat and the strum filling the two shorts.' },
+          note: 'The historical anchor: Puno\'s best-known huayno, recorded by most of the great Andean folk singers. Search the title, pick a version, and count the long-short-short under the melody.' },
+        { title: 'Pawachkanñam', artist: 'Atuq Sisa with Renata Flores', rec: '2023: Ayacucho huayno fused with blues', tempo: null, where: null,
+          note: 'Renata Flores, the Quechua-language trap singer, with an Ayacucho fusion band that says it kept the huayno\'s essence while adding the blues. Not Puno: listen for whether the long-short-short survives under the band.' },
         { title: 'El cóndor pasa', artist: 'Daniel Alomía Robles (composer, 1913); many recordings', rec: 'the fast closing section is a huayno', tempo: null, where: 'the closing fast section only; the slow opening is a harawi, a different song form',
-          note: 'Not from Puno, but the clearest contrast in one track: the slow harawi melody, then the switch into huayno. Notice where the long-short-short starts.' }
+          note: 'Simon & Garfunkel\'s 1970 "El Cóndor Pasa (If I Could)", sung over Los Incas\' instrumental track, carried the slow melody around the world. For the huayno, choose a version that keeps the fast ending, and notice where the long-short-short starts.' }
       ],
       sources: [['Huayno — Wikipedia', 'https://en.wikipedia.org/wiki/Huayno'], ['Huayño — Encyclopaedia Britannica', 'https://www.britannica.com/art/huayno'],
         ['Huayno — Encyclopedia of Popular Music of the World (Mendívil), via Scribd', 'https://www.scribd.com/document/610074488/Huayno-2014'],
@@ -233,22 +263,13 @@
         ['Festivity of Virgen de la Candelaria of Puno — UNESCO', 'https://ich.unesco.org/en/RL/festivity-of-la-candelaria-of-puno-00956'],
         ['Candelaria festivity recognized as Intangible Heritage — Andina', 'https://andina.pe/Ingles/noticia-candelaria-festivity-recognized-as-intangible-cultural-heritage-of-humanity-533136.aspx'],
         ['Rosendo Huirse — Wikipedia (es)', 'https://es.wikipedia.org/wiki/Rosendo_Huirse'], ['Música puneña en Fiestas Patrias — Sudaca', 'https://sudaca.pe/noticia/author/jorge-luis-tineo/'],
-        ['Cástor Vera Solano and the Conjunto Orquestal Puno — PUCP thesis', 'https://tesis.pucp.edu.pe/bitstreams/c7399d4f-a172-4ab1-b679-211c4ea215f8/download']],
+        ['Cástor Vera Solano and the Conjunto Orquestal Puno — PUCP thesis', 'https://tesis.pucp.edu.pe/bitstreams/c7399d4f-a172-4ab1-b679-211c4ea215f8/download'],
+        ['Atuq Sisa and Renata Flores: huayno with a blues heartbeat — El Búho', 'https://elbuho.pe/2023/09/desde-ayacucho-atuq-sisa-y-renata-flores-se-unen-para-crear-huayno-con-latidos-bluseros/'],
+        ['Renata Flores — Wikipedia', 'https://en.wikipedia.org/wiki/Renata_Flores'],
+        ['El Cóndor Pasa (song) — Wikipedia', 'https://en.wikipedia.org/wiki/El_C%C3%B3ndor_Pasa_(song)']],
       hits: huayno() },
     { n: 5, stage: 1, id: 'valzer', title: 'Valzer', origin: 'Italy', catalog: 'World',
       meter: [3, 4], pulse: 4, group: [1, 1, 1], bars: 4, tempo: 175,
-      floor: { name: 'Natural turn (Viennese waltz)', style: 'vw', cycle: 6,
-        // [pulse in the cycle (0 = beat 1 of the first bar), leader foot, leader step, follower foot, follower step, couple's total turn after it (degrees clockwise)]
-        // the turn per step is the ISTD natural turn as dancecentral and waltz-dance.com give it: 1/8 into step 1, 1/4 between 1 and 2, 1/8 between 2 and 3, and the same again;
-        // the partner going back on 1 and 4 steps "back, slightly to side", and that partner's side step points 1/8 further than the body has turned
-        steps: [[0, 'R', 'fwd', 'L', 'back+side', 45], [1, 'L', 'side', 'R', 'side', 135], [2, 'R', 'close', 'L', 'close', 180],
-                [3, 'L', 'back+side', 'R', 'fwd', 225], [4, 'R', 'side', 'L', 'side', 315], [5, 'L', 'close', 'R', 'close', 360]],
-        fw: { lead: ['HT', 'T', 'TH', 'TH', 'T', 'TH'], follow: ['TH', 'T', 'TH', 'HT', 'T', 'TH'] },
-        point: { lead: [0, 0, 0, 0, 45, 0], follow: [0, 45, 0, 0, 0, 0] },
-        rf: [[0, 0.012], [0.85, 0.006], [1, 0], [2, 0], [2.75, 0.006], [3, 0.012], [3.85, 0.006], [4, 0], [5, 0], [5.75, 0.006]],
-        sway: [[0, 0], [1, 1], [2, 1], [2.9, 0], [3, 0], [4, -1], [5, -1], [5.9, 0]],
-        say: ['1 · leader R forward, follower L back · turning right', '2 · both to the side · a quarter more', '3 · close · half a turn done',
-              '4 · leader L back, follower R forward', '5 · both to the side · a quarter more', '6 · close · one full turn in two bars'] },
       step: 'Three even beats: the first is low, the other two high. The cycle is now odd.',
       listen: 'Kick on 1, snare on 2 and 3, the hi-hat on every beat: oom-pah-pah. Every rhythm so far divided by two; this one counts in threes, but its beats are still all equal. Bar 4 shows what the next steps will be made of: a dotted-eighth and sixteenth on beat 1, and on beat 3 a long note that ends in a two-stroke drag, a pickup into the repeat.',
       kitNote: 'The liscio band\'s oom-pah-pah in kit form: double bass (kick) on 1, guitar and accordion chords (snare) on 2 and 3. The drag at the end of bar 4 is two 64th notes. Tempo ♩ 175: FIDS sets liscio tradizionale waltzes at 58–59 bars a minute (♩ 174–177).',
@@ -259,12 +280,12 @@
         '<b>What the drum tells the dancer.</b> The waltz step is one step per beat, three per bar, turning. The kick marks the heavy first step of each bar and the two lighter snares the steps that complete it, so the loop shows where each bar starts. This is the first odd cycle in the sequence. Polka, two-step, tango and huayno all divide into twos; here the three beats are equal and nothing is subdivided. Bar 4\'s fill shows a device that will matter later: a long first note with a short one after it, then a pickup into 1, like the tango\'s buzz.'
       ],
       examples: [
-        { title: 'Romagna mia', artist: 'Secondo Casadei e la sua Orchestra; also Raoul Casadei', rec: 'composed and first recorded 1954', tempo: null, where: null,
-          note: 'The anthem of liscio and a waltz. Listen for the bass on 1 and the two chords after it: the loop\'s kick and snares.' },
-        { title: 'Ciao mare', artist: 'Raoul Casadei', rec: '1974, the Casadei orchestra\'s biggest hit', tempo: null, where: null,
-          note: 'A crowd-pleasing waltz from the liscio boom of the 1970s; on live recordings the audience claps along on the beat.' },
-        { title: 'Simpatia (Valzer)', artist: 'Raoul Casadei', rec: 'one of Raoul\'s best-known numbers', tempo: null, where: null,
-          note: 'A third Casadei waltz. Compare its tempo with Romagna mia: tap both.' }
+        { title: 'Piano Man', artist: 'Billy Joel', rec: '1973; a fast waltz in 3/4', tempo: '♩ ≈ 170 (the published Musicnotes edition)', where: null,
+          note: 'The best-known pop waltz, at almost exactly the loop\'s tempo. Sheet music writes it in 3/4; listen to the drums and decide whether they play 3/4 or 6/8, the question Stage 2 takes up.' },
+        { title: 'La valse d\'Amélie', artist: 'Yann Tiersen', rec: 'from the soundtrack of <i>Amélie</i> (2001); a valse musette', tempo: null, where: null,
+          note: 'The French accordion waltz, a cousin of the liscio valzer, written for a film. Bass on 1, chords on 2 and 3.' },
+        { title: 'Romagna mia', artist: 'Secondo Casadei e la sua Orchestra; today Mirko Casadei', rec: 'composed and first recorded 1954; played at the 2024 Sanremo Festival for its 70th anniversary', tempo: null, where: null,
+          note: 'The historical anchor, still alive: at Sanremo 2024 Mirko Casadei played it with a young liscio band whose bassist was 12, after it had become the song of the volunteers who dug Romagna out of the mud of the 2023 floods. Bass on 1, two chords after.' }
       ],
       sources: [['Waltz — Wikipedia', 'https://en.wikipedia.com/wiki/Waltz'], ['Waltz (music) — Wikipedia', 'https://www.wikipedia.org/wiki/Waltz_music'],
         ['Viennese waltz — Wikipedia', 'https://en.wikipedia.com/wiki/Viennese_waltz'], ['History of the waltz — National Geographic', 'https://www.nationalgeographic.com/history/history-magazine/article/history-waltz-dance-vienna'],
@@ -273,38 +294,28 @@
         ['Le radici di Romagna mia — il Resto del Carlino', 'https://www.ilrestodelcarlino.it/cesena/cronaca/le-radici-di-romagna-mia-fa2362b7'],
         ['Il ballo dei romagnoli — il Resto del Carlino', 'https://www.ilrestodelcarlino.it/speciali/140-anni/il-ballo-dei-romagnoli-un-820411f4'],
         ['Raoul Casadei and Ciao mare — il Fatto Quotidiano', 'https://www.ilfattoquotidiano.it/2021/03/13/raoul-casadei-licona-del-folk-romagnolo-dal-leggendario-vai-col-liscio-cosi-la-tradizione-antica-e-diventata-pop/6132310/'],
-        ['Regolamento danze regionali 2024 (tempos) — FIDS', 'https://www.federdanza.it/images/2024/RASF/aggiornato_Settore_Danze_Regionali_2024.pdf']],
+        ['Regolamento danze regionali 2024 (tempos) — FIDS', 'https://www.federdanza.it/images/2024/RASF/aggiornato_Settore_Danze_Regionali_2024.pdf'],
+        ['Piano Man (song) — Wikipedia', 'https://en.wikipedia.org/wiki/Piano_Man_(song)'],
+        ['Piano Man, published edition (3/4, ♩ 170) — Musicnotes', 'https://www.musicnotes.com/sheetmusic/piano-tutorial-easy/piano-man-easy/MN0197889'],
+        ['La valse d\'Amélie, a valse musette — Tomplay', 'https://tomplay.com/blog/post/8-great-accordion-sheet-music-titles-for-accordionists-of-all-levels'],
+        ['Romagna mia at Sanremo 2024 — il Resto del Carlino', 'https://www.ilrestodelcarlino.it/cultura/sanremo-romagna-mia-tgni6cd5']],
       hits: valzer() },
     { n: 6, stage: 1, id: 'mazurca', title: 'Mazurca', origin: 'Italy', catalog: 'World',
       meter: [3, 4], pulse: 4, group: [1, 1, 1], bars: 8, tempo: 140,
-      floor: { name: 'Mazurca, natural turn (giro naturale)', style: 'vw', cycle: 6,
-        // FIDS liscio tradizionale lists the giro naturale for the mazurca in every class. Steps 1-3 of the FIDS sheet for the mazurca's walking
-        // natural turn (giro naturale in camminata con perno a destra) turn 1/8, 1/4, 1/8, as the Viennese natural turn of step 5 does; 4-6 repeat it
-        // from the other foot. The plain giro naturale has no published sheet, so its closes on 3 and 6 are the waltz's.
-        // Rise and fall from the FIDS mazurca sheet (fallaway in promenade): begin to rise at the end of 1, slightly up on 2, lower at the end of 3,
-        // and the same on 4-6. How much "slightly" is isn't given: the chart rises half as far as the valzer.
-        steps: [[0, 'R', 'fwd', 'L', 'back+side', 45], [1, 'L', 'side', 'R', 'side', 135], [2, 'R', 'close', 'L', 'close', 180],
-                [3, 'L', 'back+side', 'R', 'fwd', 225], [4, 'R', 'side', 'L', 'side', 315], [5, 'L', 'close', 'R', 'close', 360]],
-        fw: { lead: ['HT', 'T', 'TH', 'TH', 'T', 'TH'], follow: ['TH', 'T', 'TH', 'HT', 'T', 'TH'] },
-        point: { lead: [0, 0, 0, 0, 45, 0], follow: [0, 45, 0, 0, 0, 0] },
-        rf: [[0, 0.012], [0.7, 0.011], [1, 0.006], [2, 0.006], [2.75, 0.009], [3, 0.012], [3.7, 0.011], [4, 0.006], [5, 0.006], [5.75, 0.009]],
-        sway: [[0, 0], [1, 1], [2, 1], [2.9, 0], [3, 0], [4, -1], [5, -1], [5.9, 0]],
-        say: ['1 · leader R forward, follower L back · turning right, down', '2 · both to the side · only slightly up', '3 · close · half a turn done; lower at the end',
-              '4 · leader L back, follower R forward · down', '5 · both to the side · only slightly up', '6 · close · one full turn in two bars'] },
       step: 'Three even beats again, slower than the valzer, in an 8-bar loop. The music leans on 2 or 3 instead of 1; the dancers go down on 1 and only slightly up on 2.',
       listen: 'Kick on 1, snare on 2 and 3, the hi-hat on every beat, as in step 5. The changes are in the second half: the drag (a long note on 3 ending in two 64th-note snares) now comes every two bars, in bars 4, 6 and 8, and in bars 4 and 8 the sixteenth before beat 2 is snare alone, where the valzer also had the hi-hat. Two passes of the loop make 16 bars, the length of one part of a liscio mazurka.',
       kitNote: 'Liscio orchestras have had a drum kit since Secondo Casadei added one, with saxophone and singer, to the old Romagna line-up of violin, C clarinet, double bass and guitar, so the kit is the band\'s own rhythm section. Tempo ♩ 140: FIDS sets liscio tradizionale mazurkas at 46–47 bars a minute (♩ 138–141), against 58–59 for the valzer.',
       history: [
         '<b>From Mazovia.</b> In Polish the mazurka is simply the <i>mazur</i>, and until the mid-20th century a Mazur was an inhabitant of Mazovia, the region around Warsaw. The dance was known in Poland by the 15th century and had become a popular court dance by the 17th; it is one of Poland\'s five national dances, in 3/4 or 3/8 at a lively tempo. The mazurka as a form draws on three folk dances: the mazur, the slow kujawiak and the fast oberek. Its mark is the mazur\'s accent, strong and placed unsystematically on the second or third beat.',
-        '<b>Into the ballrooms.</b> In the 19th century the mazurka, alongside the polka, became popular in the ballrooms and salons of Europe. It began as a dance for four or eight couples. The polka-mazurka, which dance manuals from 1857 call a round dance combining the polka and the mazurka, is danced in waltz hold: a slide, a cut and a small hop on 3, turning half a turn every two bars. The best-known mazurkas are Chopin\'s 59 for solo piano, written between 1824 and 1849, and he meant them not to be danced to.',
+        '<b>Into the ballrooms.</b> In the 19th century the mazurka, alongside the polka, became popular in the ballrooms and salons of Europe. It began as a dance for four or eight couples. The polka-mazurka, which dance manuals from 1857 call a round dance combining the polka and the mazurka, is danced in waltz hold: a slide, a cut and a small hop on 3, turning half a turn every two bars. The best-known mazurkas are Chopin\'s 59 for solo piano, written between 1824 and 1849, and he meant them not to be danced to. The dance is alive today: it is one of the standard partner dances of balfolk, the folk-dance balls of France, Belgium and their neighbours, which have grown since about 2000. And in the French Caribbean a creolised mazurka, the mazouk, turned in Paris from around 1979 into zouk, the dance music the band Kassav\' made popular around the world.',
         '<b>The third dance of the liscio.</b> In Romagna around 1900 the violinist Carlo Brighi, called Zaclèn, who had played in opera orchestras (at times alongside Toscanini), took dance music built on alternating waltzes, polkas and mazurkas to the circles, squares and halls of the region, and brought the guitar into the band. Secondo Casadei began as Brighi\'s violinist, founded his own orchestra in 1928 and added saxophone, drum kit and singer. His nephew Raoul took the orchestra over when Secondo died in 1971 and made liscio a national craze in the 1970s. Italian sources describe the mazurka as a turning folk dance in triple time but at a moderate tempo.',
         '<b>What the dancer hears.</b> Waltz and mazurka both have three equal steps to the bar; they differ in which beat is stressed, the waltz on 1 and the mazurka on 2. Italian mazurka tunes are full of triplets and sharp dotted figures, and their phrases tend to close on two accented quarter notes and a rest, which a waltz does not do. The music comes in parts of 16 bars, 48 beats; the 48th is a pause, and liscio dancers stop on it with a figure called the <i>passo stop</i>. The 19th-century polka-mazurka hopped on 3; liscio as FIDS codifies it keeps the steps smooth, down on 1 and only slightly up on 2.'
       ],
       examples: [
         { title: 'La mazurka di periferia', artist: 'Raoul Casadei (Orchestra Casadei)', rec: 'written by Raoul with his uncle Secondo; the hit that followed Ciao mare in 1974, sung in two voices', tempo: null, where: null,
-          note: 'One of Raoul Casadei\'s most famous hits. Tap its tempo and set it against the FIDS competition range, ♩ 138–141.' },
-        { title: 'Volata (Mazurka)', artist: 'Raoul Casadei', rec: 'Orchestra Casadei; listed as a mazurka', tempo: null, where: null,
-          note: 'Listen for what the loop leaves to the band: the melody\'s dotted figures and triplets, and its stress on 2 or 3.' },
+          note: 'The historical anchor, one of Raoul Casadei\'s most famous hits. Tap its tempo and set it against the FIDS competition range, ♩ 138–141.' },
+        { title: 'Di La Xaar (mazurka)', artist: 'Sons Libres', rec: 'on <i>Contes de pluie</i>, an album of balfolk dances (bourrée, scottish, cercle circassien…)', tempo: null, where: null,
+          note: 'The mazurka as Europe\'s folk-dance balls play it now. The same album has a Cape Verdean mazurka, Noite de Sol (step 7): play both and compare where the weight falls.' },
         { title: 'Celebre mazurka variata', artist: 'Liscio Mania', rec: 'listed as "Celebre mazurka variata (Mazurka)"', tempo: null, where: null,
           note: 'The title means "famous mazurka, with variations". Tap its tempo against La mazurka di periferia.' }
       ],
@@ -321,7 +332,119 @@
         ['Mazurca figures, class A — FIDS liscio tradizionale', 'https://www.federdanza.it/area-sport/danze-regionali/liscio-tradizionale/programmi-lisciotradizionale/1410-elenco-figurazioni-mazurca-classe-a-pd/file'],
         ['Mazurca: giro naturale in camminata con perno a destra — FIDS', 'https://www.federdanza.it/area-sport/danze-regionali/liscio-tradizionale/programmi-lisciotradizionale/scheda-tecnica-figurazioni/1399-mazurca-giro-naturale-in-camminata-con-perno-a-destra/file'],
         ['Mazurca: fallaway in promenade (rise and fall) — FIDS', 'https://www.federdanza.it/documenti-fids/settore-tecnico/danze-regionali/liscio-tradizionale/scheda-tecnica-figurazioni/1398-mazurca-fallaway-in-promenade/file'],
-        ['La mazurca (16-bar parts, passo stop) — balloliscio.it', 'http://www.balloliscio.it/balli_principali.htm']],
-      hits: mazurca() }
+        ['La mazurca (16-bar parts, passo stop) — balloliscio.it', 'http://www.balloliscio.it/balli_principali.htm'],
+        ['Folk dance (balfolk) — Wikipedia', 'https://en.wikipedia.org/wiki/Folk_dance'],
+        ['Contes de pluie — Last.fm', 'https://www.last.fm/music/Sons+Libres/Conte+de+Pluie']],
+      hits: mazurca() },
+    { n: 7, stage: 1, id: 'mazurkacv', title: 'Mazurka', origin: 'Cape Verde Islands', catalog: 'World',
+      meter: [3, 4], pulse: 16, group: [4, 4, 4], bars: 4, tempo: 116,
+      step: 'The 3/4 bar now moves in sixteenths. Beats 1 and 3 go long-short-short (an eighth, then two sixteenths); beat 2 turns the figure around, short-short-long.',
+      listen: 'The kick marks all three beats (pulses 1, 5, 9); in the valzer and the Italian mazurca it sounded only on 1. The snare fills in around it: an eighth on 1, sixteenths on 3 and 4, a ghost note on 6 (bracketed, as in the score), an eighth on 7, an eighth with the kick on 9. The hi-hat foot closes on 11, and a sixteenth-note buzz on 12 leans into the next 1, as the tango\'s buzzed eighth did. All four bars are the same. The huayno (step 4) spread long-short-short across a whole 2/4 bar; here it fits inside one beat.',
+      kitNote: 'Cape Verdean mazurkas are string-band music: a violin leads and guitars accompany, and the sources found for this step describe no drum part. So the loop is DrumGenius\'s translation for kit, and there is no separate ensemble. Tempo ♩ 116 is a guess; tap a recording to set it.',
+      history: [
+        '<b>European dances that stayed.</b> In the 19th century the polka, mazurka, waltz and galop reached Cape Verde, along with the contradança and the quadrille, and until the 1940s they were the islands\' usual dance entertainment. Most faded. A few stayed on as regional practice: the contradança on São Nicolau and Santo Antão, and the mazurka and the waltz. The researcher Gláucia Nogueira, whose 2020 doctoral thesis is on these dances, credits Cape Verde\'s violinists with turning them into a local tradition. Of all of them, she writes, it is the mazurka that is still being composed and recorded today, both instrumental and sung.',
+        '<b>Strings, not drums.</b> In Cape Verde the mazurka is played by acoustic bands led by a violinist, with guitarists accompanying. Santo Antão is known for its mazurka and contredanse rhythms, which the label Lusafrica says were probably brought by French sailors. The island\'s best-known group, Cordas do Sol (formed 1994), plays the mazurka alongside the cola-sanjom, coladeira and morna, adapted for contemporary instruments.',
+        '<b>Where it lives now.</b> The mazurka is composed far beyond the northern islands. Djinho Barbosa, born in Assomada on Santiago in 1964 and since 2017 director of the Pedro Pires Institute for Cape Verdean Studies at Bridgewater State University in Massachusetts, put an instrumental mazurka on his 2006 album <i>Trás di son</i>; he says its three instrumentals sum up his musical experience. Val Xalino, a Mindelo singer who settled in Gothenburg, Sweden, recorded one for <i>Bem Balançód</i> (2013), an album made with his son Roberto. And Sons Libres put a "mazurka du Cap Vert" on an album of balfolk dances, next to a European mazurka: an easy way to compare this step with step 6.',
+        '<b>What the kit is saying.</b> Steps 5 and 6 put the kick on 1 only, a dance band\'s oom-pah-pah. Here the kick takes every beat, so the beats themselves are flat and even and all the motion moves inside them: each beat is cut into sixteenths and filled long-short-short or short-short-long. The buzz on the last sixteenth is the only sustained sound, a pickup into the next bar.'
+      ],
+      examples: [
+        { title: 'Topada na mazurka', artist: 'Djinho Barbosa', rec: 'instrumental, on his 2006 album <i>Trás di son</i>', tempo: null, where: null,
+          note: 'A mazurka by a Santiago-born composer who now works in Massachusetts. Find the three beats under the melody, then listen for what fills each one.' },
+        { title: 'Mazurka de Raúl de Antão', artist: 'Val Xalino', rec: 'on <i>Bem Balançód</i> (2013), made with his son Roberto Xalino', tempo: null, where: null,
+          note: 'A Mindelo singer based in Sweden. Tap its tempo: the loop\'s ♩ 116 is a guess.' },
+        { title: 'Noite de Sol (mazurka du Cap Vert)', artist: 'Sons Libres', rec: 'on <i>Contes de pluie</i>, an album of balfolk dances (bourrée, scottish, cercle circassien…)', tempo: null, where: null,
+          note: 'The same album has a European mazurka, Di La Xaar (step 6). Play the two back to back: the same three beats, carried differently.' }
+      ],
+      sources: [['Creolized European music — Cabo Verde & its Music', 'https://eng.caboverdeamusica.online/?p=1877'],
+        ['Os violinistas de Cabo Verde (Nogueira, Música Popular em Revista, 2020)', 'https://econtents.bc.unicamp.br/inpec/index.php/muspop/article/download/14675/9827/34190'],
+        ['Músicas e danças europeias do século XIX em Cabo Verde (Nogueira, thesis, Coimbra 2020)', 'https://ces.uc.pt/en/doutoramentos/teses/musicas-e-dancas-europeias-do-seculo-xix-em-cabo-verde'],
+        ['Mazurka — Wikipedia', 'https://en.wikipedia.org/wiki/Mazurka'], ['Cordas do Sol — Lusafrica', 'https://www.lusafrica.com/en/our-artists/cordas-do-sol'],
+        ['Djinho Barbosa — Cabo Verde & its Music', 'https://eng.caboverdeamusica.online/djinho-barbosa/'], ['Trás di son — Cabo Verde & its Music', 'https://eng.caboverdeamusica.online/?p=3966'],
+        ['Roberto Xalino — Wikipedia', 'https://en.wikipedia.org/wiki/Roberto_Xalino'], ['Bem Balançód — Last.fm', 'https://www.last.fm/music/Val+Xalino/Bem+Balan%C3%A7%C3%B3d'],
+        ['Contes de pluie — Last.fm', 'https://www.last.fm/music/Sons+Libres/Conte+de+Pluie']],
+      hits: capeMazurka() },
+    { n: 8, stage: 1, id: 'zamba', title: 'Zamba', origin: 'Argentina', catalog: 'World',
+      meter: [3, 4], pulse: 16, group: [4, 4, 4], bars: 2, tempo: 75,
+      step: 'Quarter, dotted eighth and sixteenth, eighth: a 3/4 bar starting to imply 6/8.',
+      listen: 'Everything is on the floor tom, standing in for the bombo legüero: a quarter on 1, a dotted eighth on beat 2, an accented sixteenth just before beat 3 (pulse 8), an eighth on 3, and then the tom\'s rim on the last eighth (pulse 11). The head marks all three beats of the 3/4. But the weight sits in the second half of the bar, pulses 7 to 12, where 6/8 puts its second beat: the accent and three of the five strokes fall there. The dotted eighth and sixteenth is the Italian mazurca\'s figure (step 6), moved from beat 1 to beat 2, played in every bar, and accented on the short note.',
+      kitNote: 'The zamba is played on guitar and the bombo legüero, a deep drum hollowed from a tree trunk with skin heads. The player strikes the head (parche) and the wooden rim (aro); one UNLP teaching method gives each hand one of the two sounds, and players differ on which hand takes which. DrumGenius puts the head on the floor tom and the rim on the floor tom\'s rim, so the kit version is already a direct translation and there is no separate ensemble. Tempo ♩ 75 follows the ♩. = 50 written on Lilián Saba\'s piano part of the Ábalos brothers\' zamba Agitando pañuelos.',
+      history: [
+        '<b>From the zamacueca.</b> The zamba descends from the zamacueca, a couple dance of colonial Peru, and reached Argentina through Upper Peru (today\'s Bolivia) and through Chile between 1825 and 1830. In Argentina it became a folk dance of the northwest, danced by a couple dancing apart, each swinging a handkerchief (pañuelo); Santiago del Estero and Tucumán both claim it. It is slow, and played mainly on guitar and bombo legüero. Unofficially, Argentines celebrate a Day of the Zamba on 7 April, the date a zamba was first registered with SADAIC, the composers\' society.',
+        '<b>3/4 or 6/8?</b> Musicians still disagree about the meter. Some write the zamba purely in 6/8; Adolfo Ábalos and Hilda Herrera hold that it is purely 3/4; the musician Juan Falú hears a mix, a 3/4 base under a 6/8 melody. Lilián Saba\'s piano part for the Ábalos brothers\' zamba Agitando pañuelos writes Falú\'s version out: the right hand sings in 6/8 while the left keeps 3/4, its chords falling with the bombo\'s accented head strokes. That two-way bar is where this loop sits, and why it closes Stage 1.',
+        '<b>What the drum is saying.</b> In the zamba the bombo\'s head holds the 3/4, and so does the loop: the tom strikes 1, 2 and 3. Everything else leans. The dotted eighth stretches beat 2, the accented sixteenth throws its weight onto beat 3, and the rim answers on the last eighth. Against a melody in 6/8 the same bar holds two meters at once, which is the subject of Stage 2.',
+        '<b>Where you hear it now.</b> "Alfonsina y el mar", Ariel Ramírez and Félix Luna\'s zamba for Mercedes Sosa (first released on <i>Mujeres argentinas</i>, 1969), is now an international song: a Spotify search in November 2020 returned 909 recordings of it. The Mexican pop singer Natalia Lafourcade released her version in March 2021, and the Israeli jazz bassist Avishai Cohen recorded it on his 2009 album <i>Aurora</i>. The Spanish pop star Rosalía sang it a cappella at her 2022 Motomami concerts in Buenos Aires, saying it was one of the first songs she learned, and again at a 2026 concert there when a fan quoted it. Its score is marked "tempo de zamba".'
+      ],
+      examples: [
+        { title: 'Alfonsina y el mar', artist: 'Natalia Lafourcade', rec: 'single, March 2021', tempo: null, where: null,
+          note: 'A Mexican pop star\'s version of the best-known zamba. Count the three beats, then try two groups of three across the same bar: the zamba holds both.' },
+        { title: 'Alfonsina y el mar', artist: 'Avishai Cohen', rec: 'on <i>Aurora</i> (2009)', tempo: null, where: null,
+          note: 'An Israeli jazz bassist\'s version. Does his band keep the bombo\'s three beats, or drift toward 6/8?' },
+        { title: 'Zamba para olvidarte', artist: 'Mercedes Sosa, Diego Torres, Facundo Ramírez', rec: 'on <i>Cantora</i> (2009), Sosa\'s last album, of duets; written by Julio Fontana and Daniel Toro', tempo: null, where: null,
+          note: 'Argentina\'s great folk voice with a pop star. Listen for a bombo under the guitars, and whether it marks all three beats as the loop\'s tom does.' }
+      ],
+      sources: [['Zamba (artform) — Wikipedia', 'https://en.wikipedia.org/wiki/Zamba_(artform)'],
+        ['¿Cuál es el origen de la palabra zamba? — Billiken', 'https://billiken.lat/interesante/cual-es-el-origen-y-el-significado-de-la-palabra-zamba/'],
+        ['Zamba — EcuRed', 'https://www.ecured.cu/Zamba'], ['Agitando pañuelos (zamba), piano part by Lilián Saba — educ.ar', 'https://backend.educ.ar/refactor_resource/get-attachment/24596'],
+        ['Bombo legüero — Wikipedia', 'https://en.wikipedia.org/wiki/Bombo_leguero'],
+        ['A method for the bombo legüero — UNLP (JIDAP 2019)', 'https://jornadassecyt.fba.unlp.edu.ar/JIDAP2019/jidap/eje1/eje1-07.pdf'],
+        ['Teaching the bombo legüero — SEDICI, UNLP', 'https://sedici.unlp.edu.ar/handle/10915/80536'],
+        ['Alfonsina y el mar — Wikipedia', 'https://en.wikipedia.org/wiki/Alfonsina_y_el_mar'],
+        ['Alfonsina y el mar ("tempo de zamba") — El Litoral', 'https://www.ellitoral.com/escenarios-sociedad/alfonsina-mar-sublime-cancion_0_X02wMBHVDc.html'],
+        ['Deconstructing Argentine women: Alfonsina y el mar — Twentieth-Century Music', 'https://cambridge.org/core/journals/twentieth-century-music/article/deconstructing-argentine-women-gender-nation-and-identity-in-alfonsina-y-el-mar/800C1C53623E57CF46121138DDA43FD5'],
+        ['Natalia Lafourcade — music', 'https://natalialafourcade.com.mx/en/music'], ['Aurora — Avishai Cohen', 'https://avishaicohen.com/?p=371'],
+        ['Rosalía in Buenos Aires, 2022 — El Dínamo', 'https://www.eldinamo.cl/entretencion/2022/08/26/rosalia-se-emociono-hasta-las-lagrimas-durante-su-concierto-en-argentina/'],
+        ['Rosalía in Buenos Aires, 2026 — La Nación', 'https://www.lanacion.com.ar/espectaculos/musica/rosalia-la-unica-del-madre-mia-que-lio-el-otro-dia-al-concierto-que-nunca-olvidaremos-nid02082026/'],
+        ['Cantora, un viaje íntimo — Wikipedia', 'https://en.wikipedia.org/wiki/Cantora,_un_Viaje_%C3%8Dntimo'],
+        ['Zamba para olvidarte — The Clinic', 'https://www.theclinic.cl/2009/05/24/mercedes-sosa-vuelve-a-lo-grande/']],
+      hits: zamba() },
+    { n: 9, stage: 2, id: 'afro68brush', title: 'Afro 6/8 8 (brushes)', origin: 'Cuba', catalog: 'Afro-Cuban',
+      meter: [6, 8], pulse: 8, group: [3, 3], bars: 4, tempo: 150,
+      step: 'The ternary carrier by itself: every eighth of 6/8 on the brushed snare, with accents.',
+      listen: 'Six brush taps a bar, four bars, never a gap: only the accents move. Bars 1 and 3 accent pulses 3 and 6, the last of each group of three. Bar 2 accents 2 and 4, two pulses apart: the grouping by twos. Bar 4 accents 2 and 5, three apart again but one pulse early. Read two bars as one 12-pulse cycle and the accents fall on 3, 6, 8, 10, then on 3, 6, 8, 11. Under them the feet keep the dotted-quarter beat: the hi-hat foot on pulse 4 of every bar, the kick on 1 of bars 1 and 3, with a soft crash on the very first 1.',
+      kitNote: 'DrumGenius\'s brush version of the Afro-Cuban 6/8, a drum-kit groove: snare played with wire brushes, feet on the dotted-quarter beat. The 6/8\'s own timeline, the bell, is carried by DrumGenius\'s Afro 6/8 loops 1–7, later in this sequence. The brush sound is synthesized (no free recorded brush samples were found), so treat its timbre as a sketch. Tempo ♩. 100 is a guess at a medium 6/8; on this step the tap counts dotted quarters.',
+      history: [
+        '<b>A cross-rhythm becomes a jazz standard.</b> Wikipedia calls Mongo Santamaría\'s "Afro Blue" (1959) the first jazz standard built on a typical African 3:2 cross-rhythm, or hemiola. Its bass plays six cross-beats in every bar of 12/8, sounding the six secondary beats, while the flute and marimba solos lean on the four primary beats: four beats of three against six beats of two, inside one twelve-pulse bar. That double reading is what this stage trains.',
+        '<b>And turned around.</b> In 1963 John Coltrane recorded the tune with Elvin Jones on drums, and Jones took the opposite approach, two cross-beats over each bar of a 3/4 waltz (2:3). In Wikipedia\'s words they reversed the metric hierarchy of Santamaría\'s composition, playing in swung 3/4 instead of 6/8 or 12/8; it calls that swung 3/4 perhaps the most common example of overt cross-rhythm in jazz.',
+        '<b>What the loop is saying.</b> With one sound on every pulse, the only way to group the six is by accent. The loop changes the grouping bar by bar, threes, twos, threes, then threes displaced by one pulse, while the feet stay on the threes. The body keeps the dotted-quarter beat and the hands slip between the two readings of six. Nothing yet tells you which reading is the timeline: the bell, which settles that, comes later.'
+      ],
+      examples: [
+        { title: 'Afro Blue', artist: 'Mongo Santamaría', rec: '1959', tempo: null, where: null,
+          note: 'The 3:2 cross-rhythm made into a jazz standard: the bass plays six cross-beats a bar while the solos lean on four. Try hearing both at once.' },
+        { title: 'Afro Blue', artist: 'John Coltrane Quartet (Elvin Jones, drums)', rec: '<i>Live at Birdland</i>, 1963', tempo: null, where: null,
+          note: 'The same tune turned around: a fast 3/4 with two cross-beats over each bar. Play it after Santamaría\'s and hear the twelve regrouped.' },
+        { title: 'Maybe Tomorrow', artist: 'Daymé Arocena', rec: 'on <i>Cubafonía</i> (2017), sung in English', tempo: null, where: null,
+          note: 'A Havana singer\'s English-language song that timba.com files as "6/8 Afro". Find the dotted-quarter beat first, then the twos inside it.' }
+      ],
+      sources: [['Afro Blue — Wikipedia', 'https://en.wikipedia.org/wiki/Afro_Blue'], ['Cubafonía review (6/8 Afro) — timba.com', 'https://www.timba.com/reviews/cubaf-nia'],
+        ['Cubafonía review — All About Jazz', 'https://www.allaboutjazz.com/cubafonia-dayme-arocena-brownswood-recordings-review-by-matthew-hooke'],
+        ['Daymé Arocena — Wikipedia', 'https://en.wikipedia.org/wiki/Daym%C3%A9_Arocena']],
+      hits: afro68brush() },
+    { n: 10, stage: 2, id: 'sega1', title: 'Sega 1', origin: 'Mauritius', catalog: 'World',
+      meter: [12, 8], pulse: 8, group: [3, 3, 3, 3], bars: 2, tempo: 207,
+      step: 'Every eighth of 12/8 is struck: kick on the first and last eighth of each beat, hi-hat on the middle one, cross-stick joining the hat on beats 2 and 4.',
+      listen: 'Each dotted-quarter beat goes kick, hat, kick. The last kick of one beat sits right before the first kick of the next, so the kick is heard in pairs that straddle the beats: 3–4, 6–7, 9–10, 12–1. The hat alone marks the four groups of three (pulses 2, 5, 8, 11); the cross-stick takes every second hat (5 and 11), halving the bar into groups of six, a backbeat set on the middle eighth of beats 2 and 4. Bar 2 adds one hat on 3, with the kick. Step 9 put one sound on every pulse and moved the accents; here three sounds share the twelve pulses, and apart from that one hat every layer repeats every three pulses or every six. No layer groups the pulses in twos.',
+      kitNote: 'Traditional sega, sega tipik, is played on three instruments under the singers: the ravanne (a goatskin frame drum), the maravanne (a box rattle) and the triangle. No pulse-by-pulse source for their parts was found, so this step has only DrumGenius\'s kit version. Tempo ♩. 138: Wikipedia\'s seggae article gives sega and seggae 138–140 beats a minute, citing a Lonely Planet guide. That is a guidebook figure, not a measurement: tap a recording.',
+      history: [
+        '<b>From slavery to national music.</b> Sega came out of slavery on Mauritius and Réunion; Wikipedia gives its roots as African music, most notably Malagasy, and notes that it is usually in 6/8. Music in Africa hears a kinship between its rhythm and salegy, the coastal music of Madagascar. For a long time sega was rejected for its sensuality. Today it is one of the major genres of Mauritius and Réunion and has spread to the Seychelles.',
+        '<b>Three instruments.</b> Sega tipik, the traditional form, is played on the ravanne, the maravanne and the triangle. UNESCO inscribed Traditional Mauritian Sega on its list of humanity\'s intangible heritage in 2014, and lists the sega tambour of Rodrigues and of the Chagos islands too. The nomination file tells how, when the old sega finally won official recognition, Mauritius discovered Ti Frère, then 64, singing "Fidelia" and "Roseda".',
+        '<b>Sega goes pop.</b> In the 1970s sega met the electric guitar. Claudio Veeraragoo, a pioneer of rock sound and distorted guitar in Mauritius, wrote "Ambalaba", which the French singer Maxime Le Forestier turned into a French pop song in 1988. In the 1980s Kaya (Joseph Réginald Topize, 1960–1999) fused sega with reggae as seggae, which keeps sega\'s 6/8 and tempo under reggae\'s offbeat guitar and a faster one-drop. Sega, seggae and reggae remain the music Mauritian artists produce most.'
+      ],
+      examples: [
+        { title: 'Di pain griyé', artist: 'Désiré François & Cassiya', rec: '2015; Cassiya was founded in 1992 in Cassis, Port Louis', tempo: null, where: null,
+          note: 'Present-day Mauritian band sega. Find the four beats of the 12/8, then listen for what the drums put between them.' },
+        { title: 'Seggaeman', artist: 'Kaya', rec: 'a seggae classic: sega fused with reggae', tempo: null, where: null,
+          note: 'Reggae\'s offbeat guitar and one-drop laid over sega\'s 6/8. Listen for what is left of the loop\'s kick pairs.' },
+        { title: 'Ambalaba', artist: 'Maxime Le Forestier', rec: '1988, French pop; written by Claudio Veeraragoo', tempo: null, where: null,
+          note: 'A Mauritian sega as a French chart song. Does the twelve-pulse lilt survive the pop arrangement?' }
+      ],
+      sources: [['Sega (genre) — Wikipedia', 'https://en.wikipedia.org/wiki/Sega_(genre)'], ['Traditional Mauritian Sega — UNESCO', 'https://ich.unesco.org/en/RL/le-sega-mauricien-traditionnel-01003'],
+        ['Traditional Mauritian Sega, nomination file — UNESCO', 'https://ich.unesco.org/doc/src/26081-EN.pdf'],
+        ['Sega tipik: triangle, ravanne, maravanne — Beachcomber Magazine', 'https://cdn.beachcomber-hotels.com/beachcomber-magazine/08/58/'],
+        ['Mauritian seggae — Music in Africa', 'https://www.musicinafrica.net/node/15931'], ['Seggae — Wikipedia', 'https://en.wikipedia.org/wiki/Seggae'],
+        ['Kaya — Music in Africa', 'https://www.musicinafrica.net/directory/kaya'], ['Seggae explained — Red Bull', 'https://www.redbull.com/au-en/seggae-mauritius-music-explained'],
+        ['Music of Mauritius — Wikipedia', 'https://en.wikipedia.org/wiki/Music_of_Mauritius'], ['Cassiya — Qobuz', 'https://www.qobuz.com/us-en/interpreter/cassiya/297035'],
+        ['Claudio Veeraragoo — Pan African Music', 'https://pan-african-music.com/en/the-emblematic-mauritian-claudio-veeraragoo-reissued-on-new-compilation/'],
+        ['Ambalaba (1988) — Karaoke Version', 'https://www.karaoke-version.com/karaoke/maxime-le-forestier/ambalaba.html']],
+      hits: sega1() }
   ];
 })();
